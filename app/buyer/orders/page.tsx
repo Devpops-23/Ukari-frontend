@@ -3,9 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+interface BuyerOrder {
+  order_id: number;
+  item_name?: string | null;
+  store_name?: string | null;
+  status: string;
+  total_charged?: number | null;
+  created_at?: string | null;
+}
 export default function BuyerOrdersPage() {
   const router = useRouter();
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<BuyerOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Redirect if no token
@@ -22,8 +30,12 @@ export default function BuyerOrdersPage() {
       try {
         const token = localStorage.getItem("token");
 
+        const apiBase =
+          process.env.NEXT_PUBLIC_API_URL ||
+          process.env.NEXT_PUBLIC_API_BASE_URL ||
+          "http://localhost:8000";
         const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/orders/buyer`,
+          `${apiBase}/orders/buyer`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -78,7 +90,7 @@ export default function BuyerOrdersPage() {
               </p>
 
               <p className="text-gray-600 mt-1">
-                Amount: ${Number(order.amount || 0).toFixed(2)}
+                U-KARI service charges: ${Number(order.total_charged ?? 0).toFixed(2)}
               </p>
 
               <p className="text-gray-600 mt-1">

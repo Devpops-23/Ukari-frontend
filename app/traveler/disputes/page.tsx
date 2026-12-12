@@ -1,11 +1,23 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type TravelerDispute = {
+  dispute_id: number | string;
+  order_id: number | string;
+  dispute_reason?: string | null;
+  status: string;
+};
+
+type TravelerDisputesResponse = {
+  disputes?: TravelerDispute[];
+};
+
 export default function TravelerDisputeListPage() {
   const router = useRouter();
-  const [disputes, setDisputes] = useState<any[]>([]);
+  const [disputes, setDisputes] = useState<TravelerDispute[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -27,7 +39,11 @@ export default function TravelerDisputeListPage() {
           }
         );
 
-        const data = await res.json();
+        if (!res.ok) {
+          throw new Error("Unable to load disputes");
+        }
+
+        const data: TravelerDisputesResponse = await res.json();
         setDisputes(data.disputes || []);
       } catch (err) {
         console.error("Traveler disputes load error:", err);
@@ -57,33 +73,34 @@ export default function TravelerDisputeListPage() {
         <p className="text-gray-600">You have no disputes.</p>
       ) : (
         <div className="space-y-4">
-          {disputes.map((d) => (
+          {disputes.map((dispute) => (
             <div
-              key={d.dispute_id}
+              key={dispute.dispute_id}
               className="bg-white p-6 rounded-xl shadow-md border border-gray-200"
             >
               <h3 className="text-xl font-semibold text-gray-800">
-                Dispute #{d.dispute_id}
+                Dispute #{dispute.dispute_id}
               </h3>
 
               <p className="text-gray-600 mt-2">
-                Order ID: {d.order_id}
+                Order ID: {dispute.order_id}
               </p>
 
               <p className="text-gray-600 mt-1">
-                Buyer Reason: {d.dispute_reason}
+                Buyer Reason: {dispute.dispute_reason || "Not provided"}
               </p>
 
               <p className="text-gray-600 mt-1">
                 Status:{" "}
                 <span className="font-semibold capitalize text-emerald-600">
-                  {d.status}
+                  {dispute.status}
                 </span>
               </p>
 
-              {d.status === "pending" || d.status === "under_review" ? (
+              {dispute.status === "pending" ||
+              dispute.status === "under_review" ? (
                 <a
-                  href={`/traveler/disputes/${d.order_id}`}
+                  href={`/traveler/disputes/${dispute.order_id}`}
                   className="inline-block mt-4 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700"
                 >
                   Respond to Dispute

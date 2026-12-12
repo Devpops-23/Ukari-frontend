@@ -7,19 +7,17 @@ import { useRouter } from "next/navigation";
 export default function HomePage() {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
-    const savedToken = localStorage.getItem("token") || localStorage.getItem("access_token");
-    setToken(savedToken);
-    const savedUser = localStorage.getItem("user");
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch {
-        // ignore
-      }
-    }
+    const savedToken =
+      localStorage.getItem("token") ||
+      localStorage.getItem("access_token");
+
+    const timer = window.setTimeout(() => {
+      setToken(savedToken);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   const handleLogout = () => {
@@ -27,292 +25,336 @@ export default function HomePage() {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user");
     setToken(null);
-    setUser(null);
     router.refresh();
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col text-gray-900 font-sans">
-      {/* Navigation Bar */}
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2 text-2xl font-black text-emerald-600 tracking-tight">
-              <span className="bg-emerald-600 text-white w-9 h-9 rounded-xl flex items-center justify-center text-lg font-bold shadow-md shadow-emerald-500/20">
-                U
-              </span>
-              <span>U-KARI</span>
-            </Link>
-            <span className="hidden sm:inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Cross-Border Delivery
+    <main className="min-h-screen overflow-hidden bg-[#F5F7F5] font-sans text-[#102C46]">
+      {/* Navigation */}
+      <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/90 shadow-sm backdrop-blur-xl">
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-2xl font-black text-white shadow-lg shadow-emerald-600/20">
+              U
             </span>
-          </div>
+            <span>
+              <span className="block text-2xl font-black tracking-tight text-[#102C46]">
+                U-KARI
+              </span>
+              <span className="block text-[9px] font-bold uppercase tracking-[0.25em] text-emerald-700">
+                Find a Traveler. Shop U.S. Retailers.
+              </span>
+            </span>
+          </Link>
 
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
-            <a href="#how-it-works" className="hover:text-emerald-600 transition">How It Works</a>
-            <a href="#for-buyers" className="hover:text-emerald-600 transition">For Buyers</a>
-            <a href="#for-travelers" className="hover:text-emerald-600 transition">For Travelers</a>
-            <a href="#portals" className="hover:text-emerald-600 transition">Portals</a>
+          <nav className="hidden items-center gap-8 text-sm font-semibold text-slate-600 md:flex">
+            <a href="#how-it-works" className="transition hover:text-emerald-600">How It Works</a>
+            <a href="#for-buyers" className="transition hover:text-emerald-600">For Buyers</a>
+            <a href="#for-travelers" className="transition hover:text-emerald-600">For Travelers</a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             {token ? (
-              <div className="flex items-center gap-3">
+              <>
                 <Link
                   href="/dashboard"
-                  className="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition"
+                  className="rounded-xl bg-[#102C46] px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700"
                 >
-                  Go to Dashboard →
+                  Dashboard <span aria-hidden="true">→</span>
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className="px-3 py-2 text-sm font-medium text-gray-600 hover:text-red-600 transition"
+                  className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 transition hover:text-red-600"
                 >
                   Logout
                 </button>
-              </div>
+              </>
             ) : (
-              <div className="flex items-center gap-2">
+              <>
                 <Link
                   href="/login"
-                  className="px-4 py-2 text-sm font-semibold text-gray-700 hover:text-emerald-600 transition"
+                  className="rounded-xl px-3 py-2.5 text-sm font-bold text-[#102C46] transition hover:text-emerald-700"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/signup"
-                  className="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm shadow-emerald-600/20 transition"
+                  className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-700"
                 >
                   Get Started
                 </Link>
-              </div>
+              </>
             )}
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-28">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-100/70 text-emerald-800 text-xs sm:text-sm font-semibold mb-6">
-              <span>✈️</span> Peer-to-Peer International Luggage Logistics
+      {/* Hero */}
+      <section className="relative isolate overflow-hidden bg-[#102C46]">
+        <div className="absolute -right-40 -top-40 -z-10 h-[600px] w-[600px] rounded-full bg-emerald-500/20 blur-3xl" />
+        <div className="absolute -bottom-48 -left-40 -z-10 h-[500px] w-[500px] rounded-full bg-amber-400/10 blur-3xl" />
+        <div className="absolute right-[12%] top-20 -z-10 h-64 w-64 rounded-full border border-white/10" />
+        <div className="absolute right-[15%] top-28 -z-10 h-52 w-52 rounded-full border border-white/10" />
+
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
+          <div className="text-center lg:text-left">
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-emerald-200 sm:text-sm">
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+              A marketplace connecting buyers and travelers.
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-gray-900 leading-tight">
-              Shop Global Marketplaces.{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-500">
-                Delivered by Verified Travelers.
+
+            <h1 className="text-4xl font-black leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl xl:text-7xl">
+              Find a Traveler.
+              <span className="mt-2 block bg-gradient-to-r from-emerald-300 via-emerald-200 to-amber-300 bg-clip-text text-transparent">
+                Shop U.S. Retailers.
               </span>
             </h1>
-            <p className="mt-6 text-lg sm:text-xl text-gray-600 leading-relaxed">
-              Order items from <strong>Amazon and Walmart</strong>. Our platform automatically purchases them via secure Stripe virtual cards and pairs your package with travelers who have extra luggage capacity.
+
+            <p className="mx-auto mt-7 max-w-xl text-base leading-8 text-slate-300 sm:text-lg lg:mx-0">
+              Find a traveler going to your destination. Check product weight, dimensions, TSA checked-bag restrictions, and U-KARI rules. After the traveler accepts the package, buy directly from a supported U.S. retailer and ship it to them.
             </p>
 
-            {/* CTAs */}
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
               <Link
                 href="/signup?role=buyer"
-                className="w-full sm:w-auto px-8 py-3.5 text-base font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-lg shadow-emerald-600/25 transition transform active:scale-98"
+                className="rounded-2xl bg-emerald-500 px-7 py-4 text-center text-base font-extrabold text-white shadow-xl shadow-emerald-950/30 transition hover:-translate-y-1 hover:bg-emerald-400"
               >
-                🛍️ Shop as a Buyer
+                I&apos;m Shopping <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href="/signup?role=traveler"
-                className="w-full sm:w-auto px-8 py-3.5 text-base font-bold text-emerald-700 bg-white hover:bg-emerald-50 border border-emerald-300 rounded-xl shadow-xs transition transform active:scale-98"
+                className="rounded-2xl border border-white/30 bg-white/10 px-7 py-4 text-center text-base font-extrabold text-white backdrop-blur transition hover:-translate-y-1 hover:bg-white/20"
               >
-                ✈️ Earn as a Traveler
-              </Link>
-              <Link
-                href="/login"
-                className="w-full sm:w-auto px-6 py-3.5 text-base font-semibold text-gray-700 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-xl transition"
-              >
-                Existing User Login
+                I&apos;m Traveling <span aria-hidden="true">✈</span>
               </Link>
             </div>
 
-            {/* Trust badges */}
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-6 text-xs text-gray-500 font-medium">
-              <span className="flex items-center gap-1.5">
-                <span className="text-emerald-600 font-bold">✓</span> Powered by Stripe Issuing
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="text-emerald-600 font-bold">✓</span> 100% Delivery Escrow Guarantee
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="text-emerald-600 font-bold">✓</span> Verified Traveler ID Checks
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="text-emerald-600 font-bold">✓</span> 10-Day Liability Protection
-              </span>
+            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-3 text-xs font-semibold text-slate-300 lg:justify-start">
+              <span className="flex items-center gap-2"><span className="text-emerald-300">✓</span> Traveler accepts before you buy</span>
+              <span className="flex items-center gap-2"><span className="text-emerald-300">✓</span> Check weight, size, and restrictions</span>
+              <span className="flex items-center gap-2"><span className="text-emerald-300">✓</span> Connect across borders</span>
+            </div>
+          </div>
+
+          {/* Decorative travel illustration */}
+          <div className="relative mx-auto w-full max-w-md">
+            <div className="absolute -inset-5 rounded-[3rem] bg-gradient-to-br from-emerald-400/20 to-amber-300/10 blur-2xl" />
+            <div className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-white/[0.08] p-5 shadow-2xl backdrop-blur-xl sm:p-7">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-200">One world. More possibilities.</span>
+                <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-[#102C46]">U-KARI</span>
+              </div>
+
+              <div className="relative my-8 flex h-56 items-center justify-center">
+                <div className="absolute h-52 w-52 rounded-full border border-dashed border-emerald-200/40" />
+                <div className="absolute h-40 w-40 rounded-full border border-white/10" />
+                <div className="absolute h-28 w-28 rounded-full bg-emerald-400/15 blur-xl" />
+                <div className="relative flex h-28 w-28 items-center justify-center rounded-full border border-emerald-200/40 bg-gradient-to-br from-emerald-400 to-emerald-700 text-5xl shadow-2xl shadow-emerald-950/50">
+                  🌍
+                </div>
+                <div className="absolute left-3 top-8 rounded-2xl border border-white/15 bg-[#183B55] p-3 shadow-xl">
+                  <span className="block text-xl">🛍️</span>
+                  <span className="mt-1 block text-[10px] font-bold text-white">Retailer purchase</span>
+                </div>
+                <div className="absolute bottom-5 right-0 rounded-2xl border border-white/15 bg-[#183B55] p-3 shadow-xl">
+                  <span className="block text-xl">✈️</span>
+                  <span className="mt-1 block text-[10px] font-bold text-white">Travel worldwide</span>
+                </div>
+                <div className="absolute right-4 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 text-lg text-[#102C46] shadow-lg">✦</div>
+                <div className="absolute bottom-7 left-5 flex h-8 w-8 items-center justify-center rounded-full bg-coral-400 text-sm text-white shadow-lg">✦</div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-white/10 p-4">
+                  <span className="text-2xl">🛒</span>
+                  <p className="mt-2 text-sm font-extrabold text-white">Buy from U.S. retailers</p>
+                  <p className="mt-1 text-xs text-slate-300">Purchase directly from retailers</p>
+                </div>
+                <div className="rounded-2xl bg-emerald-400/20 p-4">
+                  <span className="text-2xl">🧳</span>
+                  <p className="mt-2 text-sm font-extrabold text-white">Carry & earn</p>
+                  <p className="mt-1 text-xs text-slate-300">Make your trip count</p>
+                </div>
+              </div>
+            </div>
+            <div className="absolute -bottom-5 -left-5 hidden rounded-2xl bg-amber-400 px-5 py-3 text-sm font-black text-[#102C46] shadow-xl sm:block">
+              Your journey. More opportunity.
             </div>
           </div>
         </div>
       </section>
 
-      {/* How it Works / 4-Step Operating Model */}
-      <section id="how-it-works" className="py-16 bg-white border-y border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <h2 className="text-xs uppercase tracking-widest text-emerald-600 font-bold mb-2">Architectural Blueprint</h2>
-            <h3 className="text-3xl font-extrabold text-gray-900">How U-KARI Works</h3>
-            <p className="mt-3 text-gray-600">The friction-free 4-step logistics lifecycle defined in our platform specifications.</p>
+      {/* Marketplace introduction */}
+      <section className="relative z-10 -mt-1 bg-white py-8">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 px-4 text-center sm:grid-cols-3 sm:px-6">
+          <div className="flex items-center justify-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-xl">🛍️</span>
+            <div className="text-left">
+              <p className="text-sm font-extrabold text-[#102C46]">U.S. retailers</p>
+              <p className="text-xs text-slate-500">Buy directly from U.S. retailers</p>
+            </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {/* Step 1 */}
-            <div className="relative p-6 rounded-2xl bg-gray-50 border border-gray-100 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold mb-5">
-                1
-              </div>
-              <h4 className="text-xl font-bold text-gray-900 mb-2">Integrated Catalog</h4>
-              <p className="text-sm text-gray-600 leading-relaxed">
-                Buyer picks items from Walmart or Amazon directly inside U-KARI. Item cost, domestic shipping, traveler fee, and platform charges are computed upfront.
-              </p>
+          <div className="flex items-center justify-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-xl">✈️</span>
+            <div className="text-left">
+              <p className="text-sm font-extrabold text-[#102C46]">Travelers</p>
+              <p className="text-xs text-slate-500">Carry accepted packages</p>
             </div>
-
-            {/* Step 2 */}
-            <div className="relative p-6 rounded-2xl bg-gray-50 border border-gray-100 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold mb-5">
-                2
-              </div>
-              <h4 className="text-xl font-bold text-gray-900 mb-2">Virtual Card Purchase</h4>
-              <p className="text-sm text-gray-600 leading-relaxed">
-                U-KARI provisions a dedicated Stripe Issuing virtual card locked to the retailer, purchases the item, and ships it directly to the traveler without exposing private data.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="relative p-6 rounded-2xl bg-gray-50 border border-gray-100 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold mb-5">
-                3
-              </div>
-              <h4 className="text-xl font-bold text-gray-900 mb-2">Luggage Matching</h4>
-              <p className="text-sm text-gray-600 leading-relaxed">
-                Travelers publish upcoming flights with weight allowance. Our matching engine automatically links orders heading to the same destination.
-              </p>
-            </div>
-
-            {/* Step 4 */}
-            <div className="relative p-6 rounded-2xl bg-gray-50 border border-gray-100 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold mb-5">
-                4
-              </div>
-              <h4 className="text-xl font-bold text-gray-900 mb-2">Delivery & Payouts</h4>
-              <p className="text-sm text-gray-600 leading-relaxed">
-                Traveler delivers the parcel. Once buyer confirms delivery, Stripe releases earnings straight to traveler&apos;s bank account with 10-day liability protection.
-              </p>
+          </div>
+          <div className="flex items-center justify-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-xl">🌎</span>
+            <div className="text-left">
+              <p className="text-sm font-extrabold text-[#102C46]">Worldwide destinations</p>
+              <p className="text-xs text-slate-500">Connect across borders</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Platform Portals Quick-Switch Navigation */}
-      <section id="portals" className="py-16 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-xs uppercase tracking-widest text-emerald-600 font-bold mb-2">Role Navigation</h2>
-            <h3 className="text-3xl font-extrabold text-gray-900">Explore Platform Modules</h3>
-            <p className="mt-3 text-gray-600">Access every dedicated portal in the U-KARI ecosystem.</p>
+      {/* How it works */}
+      <section id="how-it-works" className="scroll-mt-24 bg-[#F5F7F5] py-20 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto mb-14 max-w-2xl text-center">
+            <span className="text-xs font-black uppercase tracking-[0.25em] text-emerald-700">
+              Simple. Connected. Global.
+            </span>
+            <h2 className="mt-4 text-3xl font-black tracking-tight text-[#102C46] sm:text-4xl lg:text-5xl">
+              How U-KARI Works
+            </h2>
+            <p className="mt-4 leading-7 text-slate-600">
+              A marketplace connecting people who want U.S. products with travelers heading to their destinations.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Buyer Portal */}
-            <div className="bg-white p-7 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
-              <div>
-                <span className="text-3xl mb-4 block">🛍️</span>
-                <h4 className="text-xl font-bold text-gray-900">Buyer Portal</h4>
-                <p className="mt-2 text-sm text-gray-600">
-                  Track cross-border orders, review quotes, inspect package tracking, and confirm receipt.
-                </p>
-              </div>
-              <div className="mt-6 flex flex-col gap-2">
-                <Link
-                  href="/buyer/orders"
-                  className="w-full text-center py-2.5 px-4 text-sm font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
-                >
-                  View Buyer Orders →
-                </Link>
-                <Link
-                  href="/buyer/home"
-                  className="w-full text-center py-2 px-4 text-xs font-medium text-gray-500 hover:text-gray-700 transition"
-                >
-                  Buyer Home Catalog
-                </Link>
-              </div>
-            </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <article className="group rounded-3xl border border-emerald-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-xl">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-2xl font-black text-emerald-800 transition group-hover:bg-emerald-600 group-hover:text-white">01</div>
+              <p className="mt-6 text-xs font-black uppercase tracking-widest text-emerald-700">Start with your product</p>
+              <h3 className="mt-2 text-xl font-extrabold text-[#102C46]">Choose an Approved Retailer &amp; Find Your Product</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                Visit one of U-KARI&apos;s five approved U.S. retailers. Find the product you want, copy its product URL, and submit the link to U-KARI for review.
+              </p>
+            </article>
 
-            {/* Traveler Dashboard */}
-            <div className="bg-white p-7 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
-              <div>
-                <span className="text-3xl mb-4 block">💼</span>
-                <h4 className="text-xl font-bold text-gray-900">Traveler Hub</h4>
-                <p className="mt-2 text-sm text-gray-600">
-                  Manage trips, upload luggage allowance, review matched packages, and request Stripe payouts.
-                </p>
-              </div>
-              <div className="mt-6 flex flex-col gap-2">
-                <Link
-                  href="/dashboard"
-                  className="w-full text-center py-2.5 px-4 text-sm font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
-                >
-                  Traveler Dashboard →
-                </Link>
-                <Link
-                  href="/dashboard/trips"
-                  className="w-full text-center py-2 px-4 text-xs font-medium text-gray-500 hover:text-gray-700 transition"
-                >
-                  Create & View Trips
-                </Link>
-              </div>
-            </div>
+            <article className="group rounded-3xl border border-amber-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-xl">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-2xl font-black text-amber-800 transition group-hover:bg-amber-400 group-hover:text-[#102C46]">02</div>
+              <p className="mt-6 text-xs font-black uppercase tracking-widest text-amber-700">Review before acceptance</p>
+              <h3 className="mt-2 text-xl font-extrabold text-[#102C46]">Submit Your Product for Review</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                U-KARI reviews the product&apos;s eligibility, including applicable weight, dimensions, and restricted-item requirements. Products requiring further assessment may need manual review.
+              </p>
+            </article>
 
-            {/* Admin Center */}
-            <div className="bg-white p-7 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
-              <div>
-                <span className="text-3xl mb-4 block">🛡️</span>
-                <h4 className="text-xl font-bold text-gray-900">Admin Operations</h4>
-                <p className="mt-2 text-sm text-gray-600">
-                  Oversee dispute resolutions, 10-day liability checks, order timelines, and Stripe escrow status.
+            <article className="group rounded-3xl border border-sky-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-xl">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-2xl font-black text-sky-800 transition group-hover:bg-sky-600 group-hover:text-white">03</div>
+              <p className="mt-6 text-xs font-black uppercase tracking-widest text-sky-700">Find your delivery partner</p>
+              <h3 className="mt-2 text-xl font-extrabold text-[#102C46]">Find a Traveler &amp; Get Acceptance</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                Find a traveler heading to your destination. The traveler reviews your package request and decides whether to accept it based on available luggage capacity and applicable rules.
+              </p>
+            </article>
+
+            <article className="group rounded-3xl border border-violet-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-xl">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-2xl font-black text-violet-800 transition group-hover:bg-violet-600 group-hover:text-white">04</div>
+              <p className="mt-6 text-xs font-black uppercase tracking-widest text-violet-700">After acceptance</p>
+              <h3 className="mt-2 text-xl font-extrabold text-[#102C46]">Purchase &amp; Ship to Your Traveler</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                Once the traveler accepts, purchase the merchandise directly from the approved retailer and arrange for the retailer to ship it to your traveler.
+              </p>
+            </article>
+
+            <article className="group rounded-3xl border border-rose-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-xl">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-2xl font-black text-rose-800 transition group-hover:bg-rose-500 group-hover:text-white">05</div>
+              <p className="mt-6 text-xs font-black uppercase tracking-widest text-rose-700">Complete the journey</p>
+              <h3 className="mt-2 text-xl font-extrabold text-[#102C46]">Traveler Delivers &amp; Earns</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                The traveler receives the package, carries it on the trip, and delivers it to the recipient. The traveler earns the delivery fee after delivery is confirmed.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      {/* Buyer and traveler panels */}
+      <section className="bg-white py-20 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-7 lg:grid-cols-2">
+            <article id="for-buyers" className="scroll-mt-24 relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 p-8 text-white shadow-xl sm:p-10">
+              <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full border-[30px] border-white/10" />
+              <div className="relative">
+                <span className="inline-flex rounded-full bg-white/15 px-4 py-2 text-xs font-bold uppercase tracking-widest text-emerald-100">For Buyers</span>
+                <div className="mt-7 text-5xl">🛍️</div>
+                <h2 className="mt-5 text-3xl font-black sm:text-4xl">What you want, closer to home.</h2>
+                <p className="mt-4 max-w-lg leading-8 text-emerald-50">
+                  Find a traveler heading to your destination. Check that your product meets U-KARI eligibility rules and get the traveler&apos;s acceptance. Then purchase directly from the retailer and ship the product to the traveler.
                 </p>
-              </div>
-              <div className="mt-6 flex flex-col gap-2">
-                <Link
-                  href="/admin/dashboard"
-                  className="w-full text-center py-2.5 px-4 text-sm font-semibold rounded-lg bg-gray-900 text-white hover:bg-black transition"
-                >
-                  Open Admin Dashboard →
-                </Link>
-                <Link
-                  href="/admin/disputes"
-                  className="w-full text-center py-2 px-4 text-xs font-medium text-gray-500 hover:text-gray-700 transition"
-                >
-                  Admin Disputes & Enforcement
+                <ul className="mt-7 space-y-3 text-sm font-semibold text-white/95">
+                  <li>✓ Find a traveler before purchasing</li>
+                  <li>✓ Check product weight, size, and restrictions</li>
+                  <li>✓ Get traveler acceptance before buying</li>
+                </ul>
+                <Link href="/signup?role=buyer" className="mt-9 inline-flex items-center gap-3 rounded-xl bg-white px-6 py-3.5 text-sm font-extrabold text-emerald-800 shadow-lg transition hover:-translate-y-1 hover:bg-emerald-50">
+                  Find a Traveler <span aria-hidden="true">→</span>
                 </Link>
               </div>
-            </div>
+            </article>
+
+            <article id="for-travelers" className="scroll-mt-24 relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#17334D] via-[#17334D] to-[#304C68] p-8 text-white shadow-xl sm:p-10">
+              <div className="absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-amber-400/15 blur-2xl" />
+              <div className="relative">
+                <span className="inline-flex rounded-full bg-amber-400/15 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-200">For Travelers</span>
+                <div className="mt-7 text-5xl">🧳</div>
+                <h2 className="mt-5 text-3xl font-black sm:text-4xl">Your trip can take you further.</h2>
+                <p className="mt-4 max-w-lg leading-8 text-slate-300">
+                  Share your upcoming trip and available luggage capacity. Review each package&apos;s weight, dimensions, and applicable restrictions. Accept only packages that fit your capacity and meet U-KARI rules, then carry and deliver them to earn a delivery fee.
+                </p>
+                <ul className="mt-7 space-y-3 text-sm font-semibold text-white/95">
+                  <li>✓ Create a trip and choose your capacity</li>
+                  <li>✓ Review package details and confirm capacity before accepting</li>
+                  <li>✓ Deliver packages and earn money</li>
+                </ul>
+                <Link href="/signup?role=traveler" className="mt-9 inline-flex items-center gap-3 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-extrabold text-[#102C46] shadow-lg transition hover:-translate-y-1 hover:bg-amber-300">
+                  Become a Traveler <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      {/* Closing call to action */}
+      <section className="bg-[#F5F7F5] px-4 py-20 sm:px-6">
+        <div className="mx-auto max-w-5xl overflow-hidden rounded-[2rem] bg-[#102C46] px-6 py-14 text-center shadow-xl sm:px-12">
+          <span className="text-4xl">🌎</span>
+          <h2 className="mt-5 text-3xl font-black text-white sm:text-4xl">A world of possibilities starts with one trip.</h2>
+          <p className="mx-auto mt-4 max-w-2xl leading-7 text-slate-300">
+            U-KARI connects buyers with travelers. Buyers purchase directly from supported U.S. retailers after traveler acceptance, and travelers carry and deliver accepted packages.
+          </p>
+          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link href="/signup?role=buyer" className="rounded-xl bg-emerald-500 px-7 py-3.5 text-sm font-extrabold text-white transition hover:bg-emerald-400">Join as a Buyer</Link>
+            <Link href="/signup?role=traveler" className="rounded-xl bg-amber-400 px-7 py-3.5 text-sm font-extrabold text-[#102C46] transition hover:bg-amber-300">Join as a Traveler</Link>
           </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="mt-auto bg-white border-t border-gray-200 py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="bg-emerald-600 text-white w-7 h-7 rounded-lg flex items-center justify-center font-bold text-sm">
-              U
+      <footer className="border-t border-slate-200 bg-white py-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 sm:px-6 md:flex-row lg:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-lg font-black text-white">U</span>
+            <span>
+              <span className="block font-black text-[#102C46]">U-KARI</span>
+              <span className="block text-[10px] font-semibold uppercase tracking-widest text-slate-400">Find a Traveler. Shop U.S. Retailers.</span>
             </span>
-            <span className="font-bold text-gray-900">U-KARI Platform</span>
-            <span className="text-gray-400 text-sm">© {new Date().getFullYear()}</span>
+          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-6 text-sm font-semibold text-slate-500">
+            <Link href="/login" className="transition hover:text-emerald-700">Login</Link>
+            <Link href="/signup" className="transition hover:text-emerald-700">Sign Up</Link>
+            <Link href="/buyer/orders" className="transition hover:text-emerald-700">Buyer Orders</Link>
+            <Link href="/dashboard" className="transition hover:text-emerald-700">Traveler Dashboard</Link>
           </div>
-
-          <div className="flex items-center gap-6 text-sm text-gray-500 font-medium">
-            <Link href="/login" className="hover:text-emerald-600 transition">Login</Link>
-            <Link href="/signup" className="hover:text-emerald-600 transition">Sign Up</Link>
-            <Link href="/dashboard" className="hover:text-emerald-600 transition">Dashboard</Link>
-            <a href="https://api.u-kari.com/docs" target="_blank" rel="noreferrer" className="hover:text-emerald-600 transition">API Docs</a>
-          </div>
+          <p className="text-xs text-slate-400">© {new Date().getFullYear()} U-KARI. All rights reserved.</p>
         </div>
       </footer>
-    </div>
+    </main>
   );
 }

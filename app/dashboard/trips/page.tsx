@@ -4,9 +4,22 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+type TravelerTrip = {
+  id?: number | string | null;
+  trip_id?: number | string | null;
+  origin?: string | null;
+  origin_city?: string | null;
+  destination?: string | null;
+  destination_city?: string | null;
+  departure_date?: string | null;
+  travel_date?: string | null;
+  status?: string | null;
+  max_weight?: number | string | null;
+};
+
 export default function DashboardTripsPage() {
   const router = useRouter();
-  const [trips, setTrips] = useState<any[]>([]);
+  const [trips, setTrips] = useState<TravelerTrip[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Redirect if no token
@@ -43,8 +56,20 @@ export default function DashboardTripsPage() {
           return;
         }
 
-        const data = await res.json();
-        setTrips(Array.isArray(data) ? data : data.trips || []);
+       const data: unknown = await res.json();
+
+if (Array.isArray(data)) {
+  setTrips(data as TravelerTrip[]);
+} else if (
+  data &&
+  typeof data === "object" &&
+  "trips" in data &&
+  Array.isArray(data.trips)
+) {
+  setTrips(data.trips as TravelerTrip[]);
+} else {
+  setTrips([]);
+}
       } catch (err) {
         console.error("Trips load error:", err);
       } finally {

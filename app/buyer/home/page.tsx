@@ -1,9 +1,12 @@
+
+import Link from "next/link";
+
 export default function BuyerHome() {
   return (
     <div style={{ padding: 20 }}>
       <h1>Buyer Dashboard</h1>
 
-      <a
+      <Link
         href="/buyer/orders/new"
         style={{
           display: "inline-block",
@@ -16,7 +19,7 @@ export default function BuyerHome() {
         }}
       >
         Create New Order
-      </a>
+      </Link>
 
       <br /><br />
 
@@ -36,3 +39,4 @@ export default function BuyerHome() {
     </div>
   );
 }
+

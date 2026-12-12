@@ -1,32 +1,80 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 
-export default function AdminOrderTimeline({ params }: { params: { orderId: string } }) {
-  const token = "YOUR_ADMIN_TOKEN"; // Replace with real admin token
+type TimelineEvent = {
+  event?: string;
+  timestamp?: string | number;
+  details?: unknown;
+};
+
+type OrderTimeline = Record<string, TimelineEvent[]>;
+
+export default function AdminOrderTimeline() {
+  const params = useParams<{ orderId: string }>();
   const orderId = params.orderId;
 
-  const [timeline, setTimeline] = useState<any>(null);
+  const [timeline, setTimeline] = useState<OrderTimeline | null>(null);
   const [loading, setLoading] = useState(true);
-
-  async function fetchTimeline() {
-    setLoading(true);
-
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API}/admin/orders/${orderId}/timeline?token=${token}`
-    );
-
-    const data = await res.json();
-    setTimeline(data.timeline || null);
-    setLoading(false);
-  }
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchTimeline();
-  }, []);
+    async function fetchTimeline() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const token = localStorage.getItem("token");
+
+        if (!token) {
+          setError("Admin login is required.");
+          return;
+        }
+
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+        if (!apiUrl) {
+          setError("API URL is not configured.");
+          return;
+        }
+
+        const res = await fetch(
+          `${apiUrl}/admin/orders/${orderId}/timeline`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || "Unable to load order timeline.");
+        }
+
+        setTimeline(data.timeline || null);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Unable to load order timeline."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    if (orderId) {
+      fetchTimeline();
+    }
+  }, [orderId]);
 
   if (loading) {
     return <div style={{ padding: 20 }}>Loading timeline...</div>;
+  }
+
+  if (error) {
+    return <div style={{ padding: 20, color: "red" }}>{error}</div>;
   }
 
   if (!timeline) {
@@ -37,22 +85,31 @@ export default function AdminOrderTimeline({ params }: { params: { orderId: stri
     <div style={{ padding: 20 }}>
       <h1>Order Timeline #{orderId}</h1>
 
-      {Object.entries(timeline).map(([section, events]: any) => (
+      {Object.entries(timeline).map(([section, events]) => (
         <div key={section} style={card}>
           <h2 style={{ marginBottom: 10 }}>{formatTitle(section)}</h2>
 
-          {events.length === 0 && <p>No events recorded.</p>}
+          {(!Array.isArray(events) || events.length === 0) && (
+            <p>No events recorded.</p>
+          )}
 
-          {events.map((e: any, idx: number) => (
-            <div key={idx} style={eventRow}>
-              <p><strong>{e.event}</strong></p>
-              <p>{new Date(e.timestamp).toLocaleString()}</p>
+          {Array.isArray(events) &&
+            events.map((event: TimelineEvent, index: number) => (
+              <div key={index} style={eventRow}>
+                <p><strong>{event.event}</strong></p>
+                <p>
+                  {event.timestamp
+                    ? new Date(event.timestamp).toLocaleString()
+                    : "Time unavailable"}
+                </p>
 
-              {e.details && (
-                <pre style={detailsBox}>{JSON.stringify(e.details, null, 2)}</pre>
-              )}
-            </div>
-          ))}
+                {event.details !== undefined && event.details !== null && (
+                  <pre style={detailsBox}>
+                    {JSON.stringify(event.details, null, 2)}
+                  </pre>
+                )}
+              </div>
+            ))}
         </div>
       ))}
     </div>

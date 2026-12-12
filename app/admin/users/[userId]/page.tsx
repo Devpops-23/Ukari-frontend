@@ -1,15 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function AdminUserDetailPage({ params }: any) {
-  const router = useRouter();
-  const { userId } = params;
+type AdminUser = {
+  name?: string | null;
+  email?: string | null;
+  role?: string | null;
+  stripe_onboarded?: boolean;
+  verified?: boolean;
+  banned: boolean;
+};
 
-  const [user, setUser] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [disputes, setDisputes] = useState<any[]>([]);
+type AdminUserOrder = {
+  order_id: number | string;
+  item_name?: string | null;
+  status?: string | null;
+};
+
+type AdminUserDispute = {
+  dispute_id: number | string;
+  order_id?: number | string | null;
+  status?: string | null;
+};
+
+type AdminUserDetailResponse = {
+  user?: AdminUser | null;
+  orders?: AdminUserOrder[];
+  disputes?: AdminUserDispute[];
+  error?: string;
+};
+
+type PageProps = {
+  params: Promise<{ userId: string }>;
+};
+
+export default function AdminUserDetailPage({ params }: PageProps) {
+  const router = useRouter();
+  const { userId } = use(params);
+
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [orders, setOrders] = useState<AdminUserOrder[]>([]);
+  const [disputes, setDisputes] = useState<AdminUserDispute[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Redirect if admin not logged in
@@ -18,7 +50,7 @@ export default function AdminUserDetailPage({ params }: any) {
     if (!token) router.push("/admin/login");
   }, [router]);
 
-  // Load user details + orders + disputes
+  // Load user details, orders, and disputes
   useEffect(() => {
     async function loadUser() {
       try {
@@ -33,11 +65,11 @@ export default function AdminUserDetailPage({ params }: any) {
           }
         );
 
-        const data = await res.json();
+        const data: AdminUserDetailResponse = await res.json();
 
-        setUser(data.user || null);
-        setOrders(data.orders || []);
-        setDisputes(data.disputes || []);
+        setUser(data.user ?? null);
+        setOrders(data.orders ?? []);
+        setDisputes(data.disputes ?? []);
       } catch (err) {
         console.error("Admin user detail load error:", err);
       } finally {
@@ -64,14 +96,16 @@ export default function AdminUserDetailPage({ params }: any) {
         }
       );
 
-      const data = await res.json();
+      const data: AdminUserDetailResponse = await res.json();
 
       if (res.ok) {
-        setUser((prev: any) => ({ ...prev, banned: !currentStatus }));
+        setUser((prev) =>
+          prev ? { ...prev, banned: !currentStatus } : prev
+        );
       } else {
         alert(data.error || "Unable to update user status");
       }
-    } catch (err) {
+    } catch {
       alert("Error updating user status");
     }
   }
@@ -79,7 +113,9 @@ export default function AdminUserDetailPage({ params }: any) {
   if (loading || !user) {
     return (
       <main className="p-10">
-        <p className="text-gray-600 text-lg">Loading user details...</p>
+        <p className="text-gray-600 text-lg">
+          Loading user details...
+        </p>
       </main>
     );
   }
@@ -93,15 +129,25 @@ export default function AdminUserDetailPage({ params }: any) {
       <div className="bg-white p-6 rounded-xl shadow-md space-y-6">
         {/* User Info */}
         <div>
-          <h2 className="text-xl font-semibold text-gray-700">User Info</h2>
-          <p className="text-gray-600 mt-2">Email: {user.email}</p>
-          <p className="text-gray-600 mt-1">Role: {user.role}</p>
+          <h2 className="text-xl font-semibold text-gray-700">
+            User Info
+          </h2>
+
+          <p className="text-gray-600 mt-2">
+            Email: {user.email}
+          </p>
+
+          <p className="text-gray-600 mt-1">
+            Role: {user.role}
+          </p>
+
           <p className="text-gray-600 mt-1">
             Stripe Onboarding:{" "}
             <span className="font-semibold">
               {user.stripe_onboarded ? "Completed" : "Pending"}
             </span>
           </p>
+
           <p className="text-gray-600 mt-1">
             Verification:{" "}
             <span className="font-semibold">
@@ -134,7 +180,9 @@ export default function AdminUserDetailPage({ params }: any) {
           </h2>
 
           {orders.length === 0 ? (
-            <p className="text-gray-600 mt-2">No orders found.</p>
+            <p className="text-gray-600 mt-2">
+              No orders found.
+            </p>
           ) : (
             <div className="space-y-3 mt-3">
               {orders.map((order) => (
@@ -145,7 +193,11 @@ export default function AdminUserDetailPage({ params }: any) {
                   <p className="text-gray-700 font-semibold">
                     Order #{order.order_id}
                   </p>
-                  <p className="text-gray-600">Item: {order.item_name}</p>
+
+                  <p className="text-gray-600">
+                    Item: {order.item_name}
+                  </p>
+
                   <p className="text-gray-600">
                     Status:{" "}
                     <span className="font-semibold text-emerald-600">
@@ -174,30 +226,36 @@ export default function AdminUserDetailPage({ params }: any) {
           </h2>
 
           {disputes.length === 0 ? (
-            <p className="text-gray-600 mt-2">No disputes found.</p>
+            <p className="text-gray-600 mt-2">
+              No disputes found.
+            </p>
           ) : (
             <div className="space-y-3 mt-3">
-              {disputes.map((d) => (
+              {disputes.map((dispute) => (
                 <div
-                  key={d.dispute_id}
+                  key={dispute.dispute_id}
                   className="border p-4 rounded-lg bg-gray-50"
                 >
                   <p className="text-gray-700 font-semibold">
-                    Dispute #{d.dispute_id}
+                    Dispute #{dispute.dispute_id}
                   </p>
+
                   <p className="text-gray-600">
-                    Order ID: {d.order_id}
+                    Order ID: {dispute.order_id}
                   </p>
+
                   <p className="text-gray-600">
                     Status:{" "}
                     <span className="font-semibold capitalize text-red-600">
-                      {d.status}
+                      {dispute.status}
                     </span>
                   </p>
 
                   <button
                     onClick={() =>
-                      router.push(`/admin/disputes/${d.dispute_id}`)
+                      router.push(
+                        `/admin/disputes/${dispute.dispute_id}`
+                      )
                     }
                     className="mt-3 bg-red-600 text-white px-4 py-2 rounded-lg"
                   >
@@ -212,3 +270,4 @@ export default function AdminUserDetailPage({ params }: any) {
     </main>
   );
 }
+

@@ -1,11 +1,39 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type EarningsOrder = {
+  order_id: number | string;
+  status: string;
+  amount: number;
+};
+
+type EarningsTrip = {
+  trip_id: number;
+  origin: string;
+  destination: string;
+  date: string;
+  total_earned: number;
+  orders: EarningsOrder[];
+};
+
+type EarningsData = {
+  total: number;
+  completed: number;
+  pending: number;
+  trips: EarningsTrip[];
+};
+
+type SummaryCardProps = {
+  title: string;
+  amount: number;
+};
+
 export default function EarningsTripsPage() {
   const router = useRouter();
-  const [earnings, setEarnings] = useState<any>(null);
+  const [earnings, setEarnings] = useState<EarningsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandedTrip, setExpandedTrip] = useState<number | null>(null);
 
@@ -32,7 +60,7 @@ export default function EarningsTripsPage() {
           }
         );
 
-        const data = await res.json();
+        const data: EarningsData = await res.json();
         setEarnings(data);
       } catch (err) {
         console.error("Earnings trips load error:", err);
@@ -78,7 +106,7 @@ export default function EarningsTripsPage() {
 
       {/* Trip List */}
       <div className="space-y-6">
-        {earnings.trips.map((trip: any) => (
+        {earnings.trips.map((trip) => (
           <div
             key={trip.trip_id}
             className="bg-white p-6 rounded-xl shadow-md"
@@ -122,7 +150,7 @@ export default function EarningsTripsPage() {
                   <p className="text-gray-500">No orders for this trip.</p>
                 ) : (
                   <div className="space-y-3">
-                    {trip.orders.map((order: any) => (
+                    {trip.orders.map((order) => (
                       <div
                         key={order.order_id}
                         className="flex justify-between bg-gray-50 p-4 rounded-lg"
@@ -152,7 +180,7 @@ export default function EarningsTripsPage() {
   );
 }
 
-function SummaryCard({ title, amount }: any) {
+function SummaryCard({ title, amount }: SummaryCardProps) {
   const safeAmount = Number(amount || 0);
 
   return (
@@ -164,5 +192,3 @@ function SummaryCard({ title, amount }: any) {
     </div>
   );
 }
-
-

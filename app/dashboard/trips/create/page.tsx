@@ -1,8 +1,40 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+
+type CurrentUser = {
+  role?: string | null;
+  email?: string | null;
+};
+
+type ValidationDetail = {
+  msg?: string;
+};
+
+type CreateTripResponse = {
+  detail?: string | ValidationDetail[];
+  error?: string;
+};
+
+function getErrorMessage(
+  detail: string | ValidationDetail[] | undefined
+): string | undefined {
+  if (typeof detail === "string") {
+    return detail;
+  }
+
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => item.msg || JSON.stringify(item))
+      .filter(Boolean);
+
+    return messages.join(", ");
+  }
+
+  return undefined;
+}
 
 export default function CreateTripPage() {
   const router = useRouter();
@@ -10,31 +42,42 @@ export default function CreateTripPage() {
   const [originCity, setOriginCity] = useState("");
   const [destinationCity, setDestinationCity] = useState("");
   const [departureDate, setDepartureDate] = useState("");
-  const [maxWeight, setMaxWeight] = useState("20");
+  const [maxWeight, setMaxWeight] = useState("60");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [travelerPolicyRequired, setTravelerPolicyRequired] = useState(false);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+    const token =
+      localStorage.getItem("token") ||
+      localStorage.getItem("access_token");
+
     if (!token) {
       router.push("/login");
       return;
     }
+
     const saved = localStorage.getItem("user");
+
     if (saved) {
       try {
         setCurrentUser(JSON.parse(saved));
-      } catch {}
+      } catch {
+        setCurrentUser(null);
+      }
     }
   }, [router]);
 
-  async function handleCreateTrip(e: React.FormEvent) {
+  async function handleCreateTrip(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+    const token =
+      localStorage.getItem("token") ||
+      localStorage.getItem("access_token");
+
     if (!token) {
       setError("You are not logged in. Redirecting to login...");
       setTimeout(() => router.push("/login"), 1000);
@@ -61,44 +104,55 @@ export default function CreateTripPage() {
           origin_city: originCity.trim(),
           destination_city: destinationCity.trim(),
           departure_date: departureDate,
-          max_weight: parseFloat(maxWeight) || 20.0,
+          max_weight: parseFloat(maxWeight),
         }),
       });
 
-      const data = await res.json().catch(() => ({}));
+      const data: CreateTripResponse = await res.json().catch(() => ({}));
 
       if (res.ok) {
         router.push("/dashboard/trips");
         return;
       }
 
+      const detailMessage = getErrorMessage(data.detail);
+
       if (res.status === 401) {
         localStorage.removeItem("token");
         localStorage.removeItem("access_token");
         localStorage.removeItem("user");
-        setError(data.detail || "Your session has expired. Redirecting to login...");
+
+        setError(
+          detailMessage ||
+            "Your session has expired. Redirecting to login..."
+        );
+
         setTimeout(() => {
           router.push("/login?expired=true");
         }, 1200);
+
         return;
       }
 
       if (res.status === 403) {
         setError(
-          data.detail ||
-            "Only travelers can create trips (your current role is 'buyer'). Switch to traveler to continue."
+          detailMessage ||
+            "Only travelers can create trips. Switch to a traveler account to continue."
         );
         return;
       }
 
-      if (Array.isArray(data.detail)) {
-        const msg = data.detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ");
-        setError(msg || "Validation error creating trip");
-      } else {
-        setError(data.detail || data.error || "Unable to create trip. Please try again.");
-      }
-    } catch (err: any) {
-      setError(err.message || "Error connecting to server. Please try again.");
+      setError(
+        detailMessage ||
+          data.error ||
+          "Unable to create trip. Please try again."
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Error connecting to server. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -113,7 +167,7 @@ export default function CreateTripPage() {
           href="/dashboard/trips"
           className="text-gray-500 hover:text-gray-700 text-sm flex items-center gap-1"
         >
-          ← Back to Trips
+          â† Back to Trips
         </Link>
       </div>
 
@@ -127,17 +181,18 @@ export default function CreateTripPage() {
       </div>
 
       <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100 max-w-xl">
-        {/* Buyer Notice Banner */}
         {isBuyer && (
           <div className="mb-6 p-4 bg-sky-50 border border-sky-100 rounded-xl text-slate-800 text-sm">
             <div className="flex items-start gap-2.5">
-              <span className="text-base mt-0.5">ℹ️</span>
+              <span className="text-base mt-0.5">â„¹ï¸</span>
               <div className="flex-1">
                 <p className="font-semibold text-slate-900">
                   Buyer Account Active
                 </p>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  You are currently signed in as a Buyer ({currentUser?.email || ""}). Trip creation is reserved for registered Travelers.
+                  You are currently signed in as a Buyer (
+                  {currentUser?.email || ""}). Trip creation is reserved for
+                  registered Travelers.
                 </p>
                 <div className="mt-2.5">
                   <Link
@@ -145,7 +200,7 @@ export default function CreateTripPage() {
                     className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition"
                   >
                     <span>View Buyer Orders</span>
-                    <span>→</span>
+                    <span>â†’</span>
                   </Link>
                 </div>
               </div>
@@ -155,38 +210,54 @@ export default function CreateTripPage() {
 
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-start gap-3">
-            <span className="text-lg">⚠️</span>
-            <div className="flex-1">{error}</div>
+            <span className="text-lg">âš ï¸</span>
+            <div className="flex-1">
+              <div>{error}</div>
+              {travelerPolicyRequired && (
+                <Link
+                  href="/traveler/policy"
+                  className="inline-block mt-2 font-semibold underline text-red-800 hover:text-red-900"
+                >
+                  Review and accept the current Traveler Policy
+                </Link>
+              )}
+            </div>
           </div>
         )}
 
         <form onSubmit={handleCreateTrip} className="space-y-5">
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Origin City / Location
+              U.S. Departure City and State
             </label>
             <input
               type="text"
               value={originCity}
               onChange={(e) => setOriginCity(e.target.value)}
               className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm"
-              placeholder="e.g. New York, NY"
+              placeholder="e.g. Houston, TX"
               required
             />
+            <p className="text-xs text-gray-500 mt-1.5">
+              Trips must depart from one of the 50 U.S. states or Washington, D.C.
+            </p>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Destination City / Location
+              Destination City and Country
             </label>
             <input
               type="text"
               value={destinationCity}
               onChange={(e) => setDestinationCity(e.target.value)}
               className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm"
-              placeholder="e.g. Los Angeles, CA"
+              placeholder="e.g. Lagos, Nigeria"
               required
             />
+            <p className="text-xs text-gray-500 mt-1.5">
+              Destinations are worldwide, subject to applicable travel and delivery restrictions.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -205,7 +276,7 @@ export default function CreateTripPage() {
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-                Available Capacity (kg)
+                Total Available Luggage Capacity (lbs)
               </label>
               <input
                 type="number"
@@ -215,22 +286,42 @@ export default function CreateTripPage() {
                 value={maxWeight}
                 onChange={(e) => setMaxWeight(e.target.value)}
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm"
-                placeholder="20"
+                placeholder="60"
+                required
               />
+              <p className="text-xs text-gray-500 mt-1.5">
+                Total weight available for all accepted packages on this trip.
+                Default: 60 lbs.
+              </p>
             </div>
           </div>
 
           <div className="pt-2">
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || isBuyer}
               className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-md shadow-emerald-600/20 transition active:scale-98 disabled:opacity-50 text-sm flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
-                  <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                  <svg
+                    className="animate-spin h-4 w-4 text-white"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v8H4z"
+                    />
                   </svg>
                   <span>Creating Trip...</span>
                 </>

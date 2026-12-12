@@ -40,7 +40,7 @@ export default function LoginPage() {
 
       if (!res.ok) {
         if (Array.isArray(data.detail)) {
-          const msg = data.detail.map((d: any) => d.msg).join(", ");
+          const msg = data.detail.map((d: { msg?: string }) => d.msg || "").join(", ");
           throw new Error(msg || "Login failed");
         }
         throw new Error(data.detail || "Login failed. Please check your credentials.");
@@ -53,8 +53,12 @@ export default function LoginPage() {
 
       // Redirect
       window.location.href = "/dashboard";
-    } catch (err: any) {
-      setError(err.message || "Network error. Please ensure the backend is running.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Network error. Please ensure the backend is running."
+      );
     } finally {
       setLoading(false);
     }
@@ -130,6 +134,12 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
+
+          <p className="text-center text-xs mt-4">
+            <Link href="/forgot-password" className="text-emerald-600 font-semibold hover:underline">
+              Forgot your password?
+            </Link>
+          </p>
 
           <p className="text-center text-xs text-gray-600 mt-6">
             Don&apos;t have an account?{" "}

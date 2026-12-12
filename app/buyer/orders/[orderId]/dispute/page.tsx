@@ -1,49 +1,53 @@
-"use client";
+﻿"use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { useParams, useRouter } from "next/navigation";
 
-export default function BuyerDisputePage({
-  params,
-}: {
-  params: { orderId: string };
-}) {
+export default function BuyerDisputePage() {
+  const { orderId } = useParams<{ orderId: string }>();
   const router = useRouter();
-  const { orderId } = params;
 
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  async function submitDispute(e: React.FormEvent) {
+  async function submitDispute(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
+    setError("");
 
     try {
       const token = localStorage.getItem("token");
 
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+      if (!apiUrl) throw new Error("API URL is not configured.");
+
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/orders/buyer/${orderId}/dispute`,
+        `${apiUrl}/orders/buyer/${orderId}/dispute`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
-            dispute_reason: reason,
-          }),
+          body: JSON.stringify({ dispute_reason: reason }),
         }
       );
 
       const data = await res.json();
 
-      if (res.ok) {
-        router.push(`/buyer/orders/${orderId}`);
-      } else {
-        alert(data.error || "Unable to submit dispute");
+      if (!res.ok) {
+        throw new Error(data.detail || data.error || "Unable to submit dispute.");
       }
+
+      router.push(`/buyer/orders/${orderId}`);
     } catch (err) {
-      alert("Error submitting dispute");
+      setError(err instanceof Error ? err.message : "Error submitting dispute.");
     } finally {
       setLoading(false);
     }
@@ -72,10 +76,12 @@ export default function BuyerDisputePage({
           />
         </div>
 
+        {error && <p className="text-red-600">{error}</p>}
+
         <button
           type="submit"
           disabled={loading}
-          className="bg-red-600 text-white px-4 py-2 rounded-lg w-full"
+          className="bg-red-600 text-white px-4 py-2 rounded-lg w-full disabled:opacity-50"
         >
           {loading ? "Submitting..." : "Submit Dispute"}
         </button>

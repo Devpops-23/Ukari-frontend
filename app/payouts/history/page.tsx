@@ -3,9 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type TravelerPayout = {
+  payout_id: number | string;
+  status: string;
+  amount?: number | null;
+  stripe_transfer_id?: string | null;
+  created_at: string;
+};
+
 export default function DashboardPayoutsPage() {
   const router = useRouter();
-  const [payouts, setPayouts] = useState<any[]>([]);
+  const [payouts, setPayouts] = useState<TravelerPayout[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Redirect if no token
@@ -31,8 +39,8 @@ export default function DashboardPayoutsPage() {
           }
         );
 
-        const data = await res.json();
-        setPayouts(data.payouts || []);
+      const data: { payouts?: TravelerPayout[] } = await res.json();
+      setPayouts(data.payouts || []);
       } catch (err) {
         console.error("Payouts load error:", err);
       } finally {

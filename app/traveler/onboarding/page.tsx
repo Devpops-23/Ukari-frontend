@@ -1,26 +1,41 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+
+type OnboardingStatus = {
+  stripe_status?: string | null;
+  onboarding_completed?: boolean;
+};
+
+type StripeOnboardingResponse = {
+  url?: string;
+  detail?: string;
+  error?: string;
+};
 
 export default function TravelerOnboardingPage() {
   const router = useRouter();
-  const [status, setStatus] = useState<any>(null);
+  const [status, setStatus] = useState<OnboardingStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Redirect if no token
   useEffect(() => {
-    const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+    const token =
+      localStorage.getItem("token") ||
+      localStorage.getItem("access_token");
+
     if (!token) router.push("/login");
   }, [router]);
 
-  // Fetch onboarding status
   useEffect(() => {
     async function loadStatus() {
       try {
-        const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+        const token =
+          localStorage.getItem("token") ||
+          localStorage.getItem("access_token");
+
         if (!token) return;
 
         const apiBase =
@@ -34,7 +49,11 @@ export default function TravelerOnboardingPage() {
           },
         });
 
-        const data = await res.json();
+        if (!res.ok) {
+          throw new Error("Unable to load onboarding status");
+        }
+
+        const data: OnboardingStatus = await res.json();
         setStatus(data);
       } catch (err) {
         console.error("Onboarding load error:", err);
@@ -48,8 +67,12 @@ export default function TravelerOnboardingPage() {
 
   async function startStripeOnboarding() {
     setActionLoading(true);
+
     try {
-      const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+      const token =
+        localStorage.getItem("token") ||
+        localStorage.getItem("access_token");
+
       const apiBase =
         process.env.NEXT_PUBLIC_API_URL ||
         process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -61,15 +84,23 @@ export default function TravelerOnboardingPage() {
         },
       });
 
-      const data = await res.json();
+      const data: StripeOnboardingResponse = await res.json();
 
-      if (data.url) {
+      if (res.ok && data.url) {
         window.location.href = data.url;
       } else {
-        alert("Unable to generate Stripe onboarding link");
+        alert(
+          data.detail ||
+            data.error ||
+            "Unable to generate Stripe onboarding link"
+        );
       }
-    } catch (err: any) {
-      alert(err.message || "Error starting onboarding");
+    } catch (err: unknown) {
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Error starting onboarding"
+      );
     } finally {
       setActionLoading(false);
     }
@@ -77,8 +108,12 @@ export default function TravelerOnboardingPage() {
 
   async function completeOnboarding() {
     setActionLoading(true);
+
     try {
-      const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+      const token =
+        localStorage.getItem("token") ||
+        localStorage.getItem("access_token");
+
       const apiBase =
         process.env.NEXT_PUBLIC_API_URL ||
         process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -96,8 +131,12 @@ export default function TravelerOnboardingPage() {
       } else {
         alert("Unable to finalize onboarding");
       }
-    } catch (err: any) {
-      alert(err.message || "Error completing onboarding");
+    } catch (err: unknown) {
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Error completing onboarding"
+      );
     } finally {
       setActionLoading(false);
     }
@@ -106,11 +145,28 @@ export default function TravelerOnboardingPage() {
   if (loading) {
     return (
       <div className="flex items-center gap-3 text-slate-500 py-10">
-        <svg className="animate-spin h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        <svg
+          className="animate-spin h-5 w-5 text-emerald-600"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          />
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8v8H4z"
+          />
         </svg>
-        <span className="text-sm font-medium">Loading onboarding requirements...</span>
+        <span className="text-sm font-medium">
+          Loading onboarding requirements...
+        </span>
       </div>
     );
   }
@@ -128,10 +184,11 @@ export default function TravelerOnboardingPage() {
 
       <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-xs border border-slate-100 space-y-6">
         <div className="space-y-4">
-          {/* Step 1: Stripe Verification */}
           <div className="flex items-start justify-between p-4 rounded-xl border border-slate-100 bg-slate-50/50">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">1. Stripe Payouts Setup</h3>
+              <h3 className="text-sm font-bold text-slate-900">
+                1. Stripe Payouts Setup
+              </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Connect your banking account for direct deposit transfers.
               </p>
@@ -143,14 +200,17 @@ export default function TravelerOnboardingPage() {
                   : "bg-amber-50 text-amber-700 border border-amber-200"
               }`}
             >
-              {status?.stripe_status === "active" ? "Connected" : "Action Required"}
+              {status?.stripe_status === "active"
+                ? "Connected"
+                : "Action Required"}
             </span>
           </div>
 
-          {/* Step 2: Account Status */}
           <div className="flex items-start justify-between p-4 rounded-xl border border-slate-100 bg-slate-50/50">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">2. Profile Verification</h3>
+              <h3 className="text-sm font-bold text-slate-900">
+                2. Profile Verification
+              </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Confirm your travel eligibility and compliance terms.
               </p>

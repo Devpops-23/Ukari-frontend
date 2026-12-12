@@ -1,11 +1,16 @@
+
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function TravelerDisputeResponsePage({ params }: any) {
+type PageProps = {
+  params: Promise<{ orderId: string }>;
+};
+
+export default function TravelerDisputeResponsePage({ params }: PageProps) {
   const router = useRouter();
-  const { orderId } = params;
+  const { orderId } = use(params);
 
   const [responseText, setResponseText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -40,7 +45,7 @@ export default function TravelerDisputeResponsePage({ params }: any) {
       } else {
         alert(data.error || "Unable to submit response");
       }
-    } catch (err) {
+    } catch {
       alert("Error submitting response");
     } finally {
       setLoading(false);
@@ -93,4 +98,3 @@ export default function TravelerDisputeResponsePage({ params }: any) {
     </main>
   );
 }
-

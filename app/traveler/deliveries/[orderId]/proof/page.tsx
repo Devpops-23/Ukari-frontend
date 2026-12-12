@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function DeliveryProofUploadPage({ params }: any) {
+type PageProps = {
+  params: Promise<{ orderId: string }>;
+};
+
+export default function DeliveryProofUploadPage({ params }: PageProps) {
   const router = useRouter();
-  const { orderId } = params;
+  const { orderId } = use(params);
 
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,7 +42,7 @@ export default function DeliveryProofUploadPage({ params }: any) {
       } else {
         alert(data.error || "Unable to upload delivery proof");
       }
-    } catch (err) {
+    } catch {
       alert("Error uploading proof");
     } finally {
       setLoading(false);

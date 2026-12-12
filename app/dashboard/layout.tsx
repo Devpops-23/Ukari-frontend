@@ -15,17 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("user");
-        return saved ? JSON.parse(saved) : null;
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  });
+  const [user, setUser] = useState<UserProfile | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem("access_token") || localStorage.getItem("token");
@@ -57,7 +47,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           setUser(data);
           localStorage.setItem("user", JSON.stringify(data));
         }
-      } catch (err) {
+      } catch {
         // Network drop or backend temporarily restarting: don't kick user out immediately
       }
     };
@@ -65,15 +55,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     verifySession();
   }, [router]);
 
-  const navLinks = [
-    { name: "Dashboard", href: "/dashboard", icon: "🏠" },
-    { name: "Trips", href: "/dashboard/trips", icon: "💼" },
-    { name: "Deliveries", href: "/traveler/deliveries", icon: "📦" },
-    { name: "Orders", href: user?.role === "buyer" ? "/buyer/orders" : "/dashboard/orders", icon: "🛒" },
-    { name: "Earnings", href: "/dashboard/earnings/trips", icon: "💰" },
-    { name: "Payouts", href: "/dashboard/payouts", icon: "💳" },
-    { name: "Onboarding", href: "/traveler/onboarding", icon: "🚀" },
-  ];
+  const navLinks = user?.role === "buyer"
+    ? [
+        { name: "Dashboard", href: "/dashboard", icon: "ðŸ " },
+        { name: "My Orders", href: "/buyer/orders", icon: "ðŸ›’" },
+      ]
+    : [
+        { name: "Dashboard", href: "/dashboard", icon: "ðŸ " },
+        { name: "Trips", href: "/dashboard/trips", icon: "ðŸ’¼" },
+        { name: "Deliveries", href: "/traveler/deliveries", icon: "ðŸ“¦" },
+        { name: "Orders", href: "/dashboard/orders", icon: "ðŸ›’" },
+        { name: "Earnings", href: "/dashboard/earnings/trips", icon: "ðŸ’°" },
+        { name: "Payouts", href: "/dashboard/payouts", icon: "ðŸ’³" },
+        { name: "Onboarding", href: "/traveler/onboarding", icon: "ðŸš€" },
+      ];
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -90,10 +85,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       : "Traveler Portal";
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
+    <div className="flex flex-col md:flex-row min-h-screen bg-[#F5F7F5] text-[#102C46] font-sans antialiased">
       {/* Mobile Top Navbar */}
       <header
-        className="md:hidden flex items-center justify-between bg-white border-b border-slate-100 sticky top-0 z-30"
+        className="md:hidden flex items-center justify-between bg-white border-b border-[#E5EAE6] sticky top-0 z-30"
         style={{ padding: "12px 18px" }}
       >
         <div>
@@ -194,7 +189,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Sidebar (Desktop persistent, Mobile slide-in drawer) */}
       <aside
-        className={`fixed md:sticky top-0 h-screen inset-y-0 left-0 w-64 bg-white border-r border-slate-100 p-6 flex flex-col z-50 transform transition-transform duration-200 ease-in-out ${
+        className={`fixed md:sticky top-0 h-screen inset-y-0 left-0 w-64 bg-white border-r border-[#E5EAE6] p-6 flex flex-col z-50 transform transition-transform duration-200 ease-in-out ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
@@ -238,7 +233,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={() => setMobileMenuOpen(false)}
               className="md:hidden text-slate-400 hover:text-slate-700 p-1 rounded-lg"
             >
-              ✕
+              âœ•
             </button>
           </div>
 
@@ -300,7 +295,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex flex-col gap-1.5 text-slate-600 text-sm font-medium">
+        <nav className="flex flex-col gap-1.5 text-[#40566A] text-sm font-medium">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -311,7 +306,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-150 ${
                   isActive
                     ? "bg-emerald-50 text-emerald-800 font-semibold shadow-2xs"
-                    : "hover:bg-slate-50 hover:text-slate-900 text-slate-600"
+                    : "hover:bg-[#F5F7F5] hover:text-[#102C46] text-[#40566A]"
                 }`}
               >
                 <span className="text-base">{link.icon}</span>
@@ -322,9 +317,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </nav>
 
         {/* Profile Card & Logout Footer */}
-        <div className="mt-auto pt-4 border-t border-slate-100">
+        <div className="mt-auto pt-4 border-t border-[#E5EAE6]">
           {user && (
-            <div className="mb-2 p-2 rounded-xl bg-slate-50/70 border border-slate-100 flex items-center gap-3">
+            <div className="mb-2 p-2 rounded-xl bg-[#F5F7F5] border border-[#E5EAE6] flex items-center gap-3">
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white shadow-2xs shrink-0 ${
                   user?.role === "buyer"
@@ -352,7 +347,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               href="/"
               className="text-[11px] text-slate-400 hover:text-slate-700 transition"
             >
-              ← Public Site
+              â† Public Site
             </Link>
             <button
               onClick={handleLogout}

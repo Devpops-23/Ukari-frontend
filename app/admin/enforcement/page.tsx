@@ -1,27 +1,58 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 
-export default function AdminEnforcementLogs() {
-  const token = "YOUR_ADMIN_TOKEN";
+interface EnforcementLog {
+  order_id?: string | number;
+  traveler_id?: string | number;
+  action?: string;
+  timestamp?: string;
+  details?: unknown;
+}
 
-  const [logs, setLogs] = useState([]);
+export default function AdminEnforcementLogs() {
+  const [logs, setLogs] = useState<EnforcementLog[]>([]);
   const [loading, setLoading] = useState(true);
 
-  async function fetchLogs() {
-    setLoading(true);
-
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API}/admin/enforcement/logs?token=${token}`
-    );
-
-    const data = await res.json();
-    setLogs(data.logs || []);
-    setLoading(false);
-  }
-
   useEffect(() => {
-    fetchLogs();
+    let active = true;
+
+    async function loadLogs() {
+      try {
+        const token = localStorage.getItem("token");
+
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/admin/enforcement/logs`,
+          {
+            headers: {
+              Authorization: `Bearer ${token || ""}`,
+            },
+          }
+        );
+
+        if (!res.ok) {
+          throw new Error("Unable to load enforcement logs");
+        }
+
+        const data: { logs?: EnforcementLog[] } = await res.json();
+
+        if (active) {
+          setLogs(data.logs || []);
+        }
+      } catch (error) {
+        console.error("Enforcement logs error:", error);
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadLogs();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) {
@@ -34,15 +65,22 @@ export default function AdminEnforcementLogs() {
 
       {logs.length === 0 && <p>No enforcement actions recorded.</p>}
 
-      {logs.map((log: any, idx: number) => (
-        <div key={idx} style={card}>
-          <p><strong>Order ID:</strong> {log.order_id}</p>
-          <p><strong>Traveler ID:</strong> {log.traveler_id}</p>
-          <p><strong>Action:</strong> {log.action}</p>
-          <p><strong>Timestamp:</strong> {new Date(log.timestamp).toLocaleString()}</p>
+      {logs.map((log, idx) => (
+        <div key={`${log.order_id ?? "log"}-${idx}`} style={card}>
+          <p><strong>Order ID:</strong> {log.order_id ?? "—"}</p>
+          <p><strong>Traveler ID:</strong> {log.traveler_id ?? "—"}</p>
+          <p><strong>Action:</strong> {log.action ?? "—"}</p>
+          <p>
+            <strong>Timestamp:</strong>{" "}
+            {log.timestamp
+              ? new Date(log.timestamp).toLocaleString()
+              : "—"}
+          </p>
 
-          {log.details && (
-            <pre style={detailsBox}>{JSON.stringify(log.details, null, 2)}</pre>
+          {log.details != null && (
+            <pre style={detailsBox}>
+              {JSON.stringify(log.details, null, 2)}
+            </pre>
           )}
         </div>
       ))}

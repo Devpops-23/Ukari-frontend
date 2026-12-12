@@ -1,11 +1,23 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type TravelerOrder = {
+  id: number | string;
+  status: string;
+  total_amount?: number | null;
+  created_at: string;
+};
+
+type TravelerOrdersResponse = {
+  orders?: TravelerOrder[];
+};
+
 export default function DashboardOrdersPage() {
   const router = useRouter();
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<TravelerOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Redirect if no token
@@ -31,7 +43,7 @@ export default function DashboardOrdersPage() {
           }
         );
 
-        const data = await res.json();
+        const data: TravelerOrdersResponse = await res.json();
         setOrders(data.orders || []);
       } catch (err) {
         console.error("Orders load error:", err);

@@ -54,10 +54,14 @@ export default function PayoutsPage() {
       } else {
         alert(data.detail || "Unable to start Stripe onboarding. Please try again.");
       }
-    } catch (err: any) {
-      console.error("Stripe onboarding error:", err);
-      alert(err.message || "Network error starting Stripe onboarding");
-    } finally {
+  } catch (err: unknown) {
+  console.error("Stripe onboarding error:", err);
+  const message =
+    err instanceof Error
+      ? err.message
+      : "Network error starting Stripe onboarding";
+  alert(message);
+	}finally {
       setLoading(false);
     }
   }
@@ -92,7 +96,7 @@ export default function PayoutsPage() {
   }
 
   const isConnected = accountId && !accountId.startsWith("acct_mock_");
-  const isMock = accountId && accountId.startsWith("acct_mock_");
+  
 
   return (
     <div className="max-w-3xl">

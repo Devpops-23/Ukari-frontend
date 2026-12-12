@@ -3,9 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type TravelerDelivery = {
+  order_id: number | string;
+  item_name?: string | null;
+  delivery_location?: string | null;
+  status: string;
+  delivery_deadline?: string | null;
+};
+
 export default function DeliveriesPage() {
   const router = useRouter();
-  const [deliveries, setDeliveries] = useState<any[]>([]);
+  const [deliveries, setDeliveries] = useState<TravelerDelivery[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Redirect if no token
@@ -31,7 +39,7 @@ export default function DeliveriesPage() {
           }
         );
 
-        const data = await res.json();
+        const data: { deliveries?: TravelerDelivery[] } = await res.json();
         setDeliveries(data.deliveries || []);
       } catch (err) {
         console.error("Deliveries load error:", err);

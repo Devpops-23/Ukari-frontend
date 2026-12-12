@@ -1,25 +1,44 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+type TravelerDelivery = {
+  order_id?: number | string | null;
+  id?: number | string | null;
+  item_name?: string | null;
+  delivery_location?: string | null;
+  status?: string | null;
+  delivery_deadline?: string | null;
+  dispute_id?: number | string | null;
+};
+
+type DeliveriesResponse = {
+  deliveries?: TravelerDelivery[];
+};
+
 export default function TravelerDeliveriesPage() {
   const router = useRouter();
-  const [deliveries, setDeliveries] = useState<any[]>([]);
+  const [deliveries, setDeliveries] = useState<TravelerDelivery[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Redirect if no token
   useEffect(() => {
-    const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+    const token =
+      localStorage.getItem("token") ||
+      localStorage.getItem("access_token");
+
     if (!token) router.push("/login");
   }, [router]);
 
-  // Fetch traveler deliveries
   useEffect(() => {
     async function loadDeliveries() {
       try {
-        const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+        const token =
+          localStorage.getItem("token") ||
+          localStorage.getItem("access_token");
+
         if (!token) return;
 
         const apiBase =
@@ -41,8 +60,20 @@ export default function TravelerDeliveriesPage() {
           return;
         }
 
-        const data = await res.json();
-        setDeliveries(Array.isArray(data) ? data : data.deliveries || []);
+        const data: unknown = await res.json();
+
+        if (Array.isArray(data)) {
+          setDeliveries(data as TravelerDelivery[]);
+        } else if (
+          data &&
+          typeof data === "object" &&
+          "deliveries" in data &&
+          Array.isArray((data as DeliveriesResponse).deliveries)
+        ) {
+          setDeliveries((data as DeliveriesResponse).deliveries || []);
+        } else {
+          setDeliveries([]);
+        }
       } catch (err) {
         console.error("Deliveries load error:", err);
       } finally {
@@ -56,9 +87,24 @@ export default function TravelerDeliveriesPage() {
   if (loading) {
     return (
       <div className="flex items-center gap-3 text-slate-500 py-10">
-        <svg className="animate-spin h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        <svg
+          className="animate-spin h-5 w-5 text-emerald-600"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          />
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8v8H4z"
+          />
         </svg>
         <span className="text-sm font-medium">Loading deliveries...</span>
       </div>
@@ -88,7 +134,9 @@ export default function TravelerDeliveriesPage() {
       {deliveries.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center shadow-xs">
           <div className="text-4xl mb-3">📦</div>
-          <h3 className="text-lg font-bold text-slate-800 mb-1">No active deliveries yet</h3>
+          <h3 className="text-lg font-bold text-slate-800 mb-1">
+            No active deliveries yet
+          </h3>
           <p className="text-sm text-slate-500 max-w-sm mx-auto mb-6">
             When buyers match with your scheduled routes, your package delivery assignments will appear here.
           </p>
@@ -104,6 +152,7 @@ export default function TravelerDeliveriesPage() {
           {deliveries.map((delivery) => {
             const orderId = delivery.order_id || delivery.id;
             const status = delivery.status || "pending";
+
             return (
               <div
                 key={orderId}
@@ -118,8 +167,8 @@ export default function TravelerDeliveriesPage() {
                       status === "delivered" || status === "buyer_confirmed"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         : status === "in_transit"
-                        ? "bg-sky-50 text-sky-700 border border-sky-200"
-                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                          ? "bg-sky-50 text-sky-700 border border-sky-200"
+                          : "bg-amber-50 text-amber-700 border border-amber-200"
                     }`}
                   >
                     {status}
@@ -131,12 +180,16 @@ export default function TravelerDeliveriesPage() {
                 </h3>
 
                 <p className="text-xs text-slate-500 mb-4">
-                  Deliver to: <strong className="text-slate-800">{delivery.delivery_location || "Buyer Address"}</strong>
+                  Deliver to:{" "}
+                  <strong className="text-slate-800">
+                    {delivery.delivery_location || "Buyer Address"}
+                  </strong>
                 </p>
 
                 {delivery.delivery_deadline && (
                   <p className="text-xs text-slate-500 mb-4">
-                    Deadline: {new Date(delivery.delivery_deadline).toLocaleString()}
+                    Deadline:{" "}
+                    {new Date(delivery.delivery_deadline).toLocaleString()}
                   </p>
                 )}
 
