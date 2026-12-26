@@ -57,17 +57,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const navLinks = user?.role === "buyer"
     ? [
-        { name: "Dashboard", href: "/dashboard", icon: "ðŸ " },
-        { name: "My Orders", href: "/buyer/orders", icon: "ðŸ›’" },
+        { name: "Dashboard", href: "/dashboard", icon: "🏠" },
+        { name: "My Orders", href: "/buyer/orders", icon: "🛒" },
       ]
     : [
-        { name: "Dashboard", href: "/dashboard", icon: "ðŸ " },
-        { name: "Trips", href: "/dashboard/trips", icon: "ðŸ’¼" },
-        { name: "Deliveries", href: "/traveler/deliveries", icon: "ðŸ“¦" },
-        { name: "Orders", href: "/dashboard/orders", icon: "ðŸ›’" },
-        { name: "Earnings", href: "/dashboard/earnings/trips", icon: "ðŸ’°" },
-        { name: "Payouts", href: "/dashboard/payouts", icon: "ðŸ’³" },
-        { name: "Onboarding", href: "/traveler/onboarding", icon: "ðŸš€" },
+        { name: "Dashboard", href: "/dashboard", icon: "🏠" },
+        { name: "Trips", href: "/dashboard/trips", icon: "💼" },
+        { name: "Deliveries", href: "/traveler/deliveries", icon: "📦" },
+        { name: "Orders", href: "/dashboard/orders", icon: "🛒" },
+        { name: "Earnings", href: "/dashboard/earnings/trips", icon: "💰" },
+        { name: "Payouts", href: "/dashboard/payouts", icon: "💳" },
+        { name: "Onboarding", href: "/traveler/onboarding", icon: "🚀" },
       ];
 
   const handleLogout = () => {

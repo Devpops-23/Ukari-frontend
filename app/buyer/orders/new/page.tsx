@@ -368,7 +368,7 @@ export default function NewBuyerOrderPage() {
 
         <section className="mb-7 rounded-xl bg-white p-5 shadow-sm sm:p-7">
           <h2 className="text-xl font-bold text-gray-900">
-            1. Select a retailer
+            Go to any of these 5 approved retailers, select the item you want delivered, copy URL and paste for verification on U-KARI.
           </h2>
           <p className="mt-1 text-sm text-gray-600">
             U-KARI currently supports these five retailers.
