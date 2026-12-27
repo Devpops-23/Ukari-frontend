@@ -1,14 +1,26 @@
+
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type ProductInspection = {
+  product_url: string;
+  retailer: string;
+  product_name?: string | null;
+  description?: string | null;
+  status: string;
+  measurements_complete?: boolean;
+  measurement_review_required?: boolean;
+  screening_status?: string;
+  screening_notes?: string;
+};
+
 type OrderItem = {
-  item_name: string;
-  weight_lbs: string;
-  length_in: string;
-  width_in: string;
-  height_in: string;
+  product_url: string;
+  inspection: ProductInspection | null;
+  inspecting: boolean;
+  error: string;
 };
 
 type Traveler = {
@@ -29,13 +41,39 @@ type Traveler = {
   trip_status: string;
 };
 
-const RETAILERS = [
-  "Amazon",
-  "Walmart",
-  "Target",
-  "Macy's",
-  "Costco",
-];
+const RETAILERS = ["Amazon", "Walmart", "Target", "Macy's", "Costco"];
+
+function retailerFromProductUrl(rawUrl: string): string | null {
+  try {
+    const url = new URL(rawUrl.trim());
+
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      (url.port && url.port !== "443")
+    ) {
+      return null;
+    }
+
+    const allowed: Record<string, string> = {
+      "amazon.com": "Amazon",
+      "www.amazon.com": "Amazon",
+      "walmart.com": "Walmart",
+      "www.walmart.com": "Walmart",
+      "target.com": "Target",
+      "www.target.com": "Target",
+      "macys.com": "Macy's",
+      "www.macys.com": "Macy's",
+      "costco.com": "Costco",
+      "www.costco.com": "Costco",
+    };
+
+    return allowed[url.hostname.toLowerCase()] || null;
+  } catch {
+    return null;
+  }
+}
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -44,16 +82,17 @@ const API_BASE = (
 ).replace(/\/+$/, "");
 
 const emptyItem = (): OrderItem => ({
-  item_name: "",
-  weight_lbs: "",
-  length_in: "",
-  width_in: "",
-  height_in: "",
+  product_url: "",
+  inspection: null,
+  inspecting: false,
+  error: "",
 });
 
 function displayDate(value?: string | null) {
   if (!value) return "Not provided";
+
   const date = new Date(value);
+
   return Number.isNaN(date.getTime())
     ? "Not provided"
     : date.toLocaleDateString();
@@ -62,7 +101,6 @@ function displayDate(value?: string | null) {
 export default function NewBuyerOrderPage() {
   const router = useRouter();
 
-  const [retailer, setRetailer] = useState("Amazon");
   const [destination, setDestination] = useState("");
   const [travelers, setTravelers] = useState<Traveler[]>([]);
   const [selectedTraveler, setSelectedTraveler] =
@@ -80,21 +118,169 @@ export default function NewBuyerOrderPage() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) router.push("/login");
+
+    if (!token) {
+      router.push("/login");
+    }
   }, [router]);
 
-  function updateItem(
-    index: number,
-    field: keyof OrderItem,
-    value: string
-  ) {
+  function updateItem(index: number, value: string) {
     setItems((current) =>
       current.map((item, itemIndex) =>
         itemIndex === index
-          ? { ...item, [field]: value }
+          ? {
+              ...item,
+              product_url: value,
+              inspection: null,
+              inspecting: false,
+              error: "",
+            }
           : item
       )
     );
+  }
+
+  async function inspectItem(index: number) {
+    const item = items[index];
+    const productUrl = item.product_url.trim();
+    const detectedRetailer = retailerFromProductUrl(productUrl);
+
+    if (!detectedRetailer) {
+      setItems((current) =>
+        current.map((entry, itemIndex) =>
+          itemIndex === index
+            ? {
+                ...entry,
+                inspection: null,
+                error:
+                  "Enter a valid HTTPS product URL from Amazon, Walmart, Target, Macy's, or Costco.",
+              }
+            : entry
+        )
+      );
+      return;
+    }
+
+    const mixedRetailer = items.some(
+      (entry, itemIndex) =>
+        itemIndex !== index &&
+        entry.product_url.trim() &&
+        retailerFromProductUrl(entry.product_url) !== detectedRetailer
+    );
+
+    if (mixedRetailer) {
+      setItems((current) =>
+        current.map((entry, itemIndex) =>
+          itemIndex === index
+            ? {
+                ...entry,
+                inspection: null,
+                error:
+                  "Create separate requests for products from different retailers.",
+              }
+            : entry
+        )
+      );
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
+    setError("");
+
+    setItems((current) =>
+      current.map((entry, itemIndex) =>
+        itemIndex === index
+          ? {
+              ...entry,
+              inspecting: true,
+              inspection: null,
+              error: "",
+            }
+          : entry
+      )
+    );
+
+    try {
+      const response = await fetch(
+        `${API_BASE}/orders/inspect-product`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            retailer: detectedRetailer,
+            product_url: productUrl,
+          }),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "U-KARI could not verify this product URL."
+        );
+      }
+
+      // Measurements must be explicitly confirmed by the backend.
+      // Missing or incomplete measurements require manual review.
+      const measurementsVerified =
+        data.measurements_complete === true &&
+        data.measurement_review_required !== true;
+
+      const inspection: ProductInspection = {
+        ...data,
+        product_url: productUrl,
+        retailer: data.retailer || detectedRetailer,
+        status:
+          data.status === "rejected"
+            ? "rejected"
+            : measurementsVerified
+              ? data.status || "manual_review"
+              : "manual_review",
+      };
+
+      setItems((current) =>
+        current.map((entry, itemIndex) =>
+          itemIndex === index &&
+          entry.product_url.trim() === productUrl
+            ? {
+                ...entry,
+                inspecting: false,
+                inspection,
+                error: "",
+              }
+            : entry
+        )
+      );
+    } catch (err) {
+      setItems((current) =>
+        current.map((entry, itemIndex) =>
+          itemIndex === index &&
+          entry.product_url.trim() === productUrl
+            ? {
+                ...entry,
+                inspecting: false,
+                inspection: null,
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : "Product verification failed.",
+              }
+            : entry
+        )
+      );
+    }
   }
 
   function addItem() {
@@ -109,8 +295,11 @@ export default function NewBuyerOrderPage() {
     );
   }
 
-  async function searchTravelers(event: FormEvent<HTMLFormElement>) {
+  async function searchTravelers(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
+
     setError("");
     setSuccess("");
     setSelectedTraveler(null);
@@ -123,6 +312,7 @@ export default function NewBuyerOrderPage() {
     }
 
     const token = localStorage.getItem("token");
+
     if (!token) {
       router.push("/login");
       return;
@@ -132,7 +322,9 @@ export default function NewBuyerOrderPage() {
 
     try {
       const response = await fetch(
-        `${API_BASE}/travelers/available?destination=${encodeURIComponent(destination.trim())}`,
+        `${API_BASE}/travelers/available?destination=${encodeURIComponent(
+          destination.trim()
+        )}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -144,13 +336,15 @@ export default function NewBuyerOrderPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.detail || "Unable to search for available travelers."
+          data.detail ||
+            "Unable to search for available travelers."
         );
       }
 
       setTravelers(
         Array.isArray(data.travelers) ? data.travelers : []
       );
+
       setSearched(true);
     } catch (err) {
       setError(
@@ -164,62 +358,73 @@ export default function NewBuyerOrderPage() {
   }
 
   function validateItems(): string | null {
-    if (items.length === 0) return "Add at least one item.";
+    if (items.length === 0) {
+      return "Add at least one product URL.";
+    }
+
+    if (items.some((item) => !item.product_url.trim())) {
+      return "Enter a product URL for every item.";
+    }
+
+    const retailerNames = items.map((item) =>
+      retailerFromProductUrl(item.product_url)
+    );
+
+    if (retailerNames.some((name) => !name)) {
+      return "Use a valid HTTPS product URL from one of the five approved retailers.";
+    }
+
+    if (retailerNames.some((name) => name !== retailerNames[0])) {
+      return "Create separate requests for products from different retailers.";
+    }
 
     for (let index = 0; index < items.length; index++) {
       const item = items[index];
-      const numberFields = [
-        item.weight_lbs,
-        item.length_in,
-        item.width_in,
-        item.height_in,
-      ];
 
-      if (!item.item_name.trim()) {
-        return `Enter a name for item ${index + 1}.`;
+      if (item.inspecting) {
+        return `Wait for product ${index + 1} verification to finish.`;
       }
 
       if (
-        numberFields.some(
-          (value) => value.trim() === "" || !Number.isFinite(Number(value))
+        !item.inspection ||
+        item.inspection.product_url !== item.product_url.trim()
+      ) {
+        return `Verify product URL ${index + 1} before submitting.`;
+      }
+
+      if (item.inspection.status === "rejected") {
+        return `Product ${index + 1} was rejected and cannot be submitted.`;
+      }
+
+      if (
+        !["pass", "manual_review"].includes(
+          item.inspection.status
         )
       ) {
-        return `Enter valid weight and dimensions for item ${index + 1}.`;
+        return `Product ${index + 1} must be verified before submitting.`;
       }
-
-      if (
-        Number(item.weight_lbs) <= 0 ||
-        Number(item.length_in) <= 0 ||
-        Number(item.width_in) <= 0 ||
-        Number(item.height_in) <= 0
-      ) {
-        return `Weight and dimensions for item ${index + 1} must be greater than zero.`;
-      }
-
-      if (
-        Number(item.length_in) > 16 ||
-        Number(item.width_in) > 9 ||
-        Number(item.height_in) > 22
-      ) {
-        return `Item ${index + 1} exceeds the maximum dimensions of 16 × 9 × 22 inches (L × W × H).`;
-      }
-
     }
 
     return null;
   }
 
-  async function submitOrder(event: FormEvent<HTMLFormElement>) {
+  async function submitOrder(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
+
     setError("");
     setSuccess("");
 
     if (!selectedTraveler) {
-      setError("Search for and select an available traveler first.");
+      setError(
+        "Search for and select an available traveler first."
+      );
       return;
     }
 
     const itemError = validateItems();
+
     if (itemError) {
       setError(itemError);
       return;
@@ -231,40 +436,23 @@ export default function NewBuyerOrderPage() {
     }
 
     if (!/^\+[1-9]\d{7,14}$/.test(recipientPhone.trim())) {
-      setError("Enter the recipient's phone in international format, such as +2348012345678.");
-      return;
-    }
-
-    const totalWeight = items.reduce(
-      (sum, item) => sum + Number(item.weight_lbs),
-      0
-    );
-
-    if (
-      selectedTraveler.remaining_capacity_lbs !== null &&
-      selectedTraveler.remaining_capacity_lbs !== undefined &&
-      totalWeight > selectedTraveler.remaining_capacity_lbs
-    ) {
       setError(
-        `These items total ${totalWeight.toFixed(2)} lbs, but this trip currently shows ${selectedTraveler.remaining_capacity_lbs.toFixed(2)} lbs remaining. Please select another traveler or adjust the items.`
+        "Enter the recipient's phone in international format, such as +2348012345678."
       );
       return;
     }
 
     const token = localStorage.getItem("token");
+
     if (!token) {
       router.push("/login");
       return;
     }
 
     const payload = {
-      retailer,
+      retailer: items[0].inspection!.retailer,
       items: items.map((item) => ({
-        item_name: item.item_name.trim(),
-        weight_lbs: Number(item.weight_lbs),
-        length_in: Number(item.length_in),
-        width_in: Number(item.width_in),
-        height_in: Number(item.height_in),
+        product_url: item.product_url.trim(),
       })),
       traveler_id: selectedTraveler.traveler_id,
       trip_id: selectedTraveler.trip_id,
@@ -276,14 +464,17 @@ export default function NewBuyerOrderPage() {
     setSubmitting(true);
 
     try {
-      const response = await fetch(`${API_BASE}/orders/create-order`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetch(
+        `${API_BASE}/orders/create-order`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
 
       const data = await response.json().catch(() => ({}));
 
@@ -296,7 +487,7 @@ export default function NewBuyerOrderPage() {
       }
 
       setSuccess(
-        `Your ${retailer} request was submitted successfully. Order #${data.order_id}.`
+        `Your ${items[0].inspection!.retailer} request was submitted successfully. Order #${data.order_id}.`
       );
 
       router.push(`/buyer/orders/${data.order_id}`);
@@ -327,8 +518,8 @@ export default function NewBuyerOrderPage() {
             Create a Shopping Request
           </h1>
           <p className="mt-2 text-gray-600">
-            Choose a supported U.S. retailer, find a traveler, and submit
-            your package request.
+            Shop at an approved U.S. retailer, paste the product URL
+            for U-KARI verification, and find a traveler.
           </p>
         </div>
 
@@ -336,13 +527,28 @@ export default function NewBuyerOrderPage() {
           <h2 className="font-bold text-blue-950">
             How U-KARI works
           </h2>
+
           <ol className="mt-2 list-inside list-decimal space-y-1 text-sm text-blue-900">
-            <li>Choose a retailer and describe the items you want.</li>
+            <li>
+              Shop at an approved retailer and paste each product
+              URL for U-KARI verification.
+            </li>
             <li>Select a traveler heading to your destination.</li>
-            <li>The traveler reviews and accepts or declines your request.</li>
-            <li>After acceptance, you purchase the merchandise directly from the retailer.</li>
-            <li>U-KARI collects its applicable service fees through checkout.</li>
+            <li>
+              The traveler reviews and accepts or declines your
+              request.
+            </li>
+            <li>
+              After acceptance, you purchase the merchandise
+              directly from the retailer.
+            </li>
+            <li>
+              After acceptance and your direct retailer purchase,
+              complete the applicable U-KARI service-fee payment
+              process.
+            </li>
           </ol>
+
           <p className="mt-3 text-sm font-medium text-blue-900">
             U-KARI does not purchase merchandise on your behalf.
           </p>
@@ -368,26 +574,23 @@ export default function NewBuyerOrderPage() {
 
         <section className="mb-7 rounded-xl bg-white p-5 shadow-sm sm:p-7">
           <h2 className="text-xl font-bold text-gray-900">
-            Go to any of these 5 approved retailers, select the item you want delivered, copy URL and paste for verification on U-KARI.
+            Shop only at our five approved U.S. retailers.
           </h2>
+
           <p className="mt-1 text-sm text-gray-600">
-            U-KARI currently supports these five retailers.
+            Visit Amazon, Walmart, Target, Macy’s, or Costco, find
+            the product you want, copy its product URL, and paste
+            the URL below for U-KARI verification.
           </p>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="mt-4 flex flex-wrap gap-2">
             {RETAILERS.map((name) => (
-              <button
+              <span
                 key={name}
-                type="button"
-                onClick={() => setRetailer(name)}
-                className={`rounded-lg border px-3 py-4 text-sm font-semibold ${
-                  retailer === name
-                    ? "border-blue-700 bg-blue-50 text-blue-800 ring-2 ring-blue-200"
-                    : "border-gray-200 bg-white text-gray-700 hover:border-blue-300"
-                }`}
+                className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-semibold text-gray-700"
               >
                 {name}
-              </button>
+              </span>
             ))}
           </div>
         </section>
@@ -396,9 +599,10 @@ export default function NewBuyerOrderPage() {
           <h2 className="text-xl font-bold text-gray-900">
             2. Find your traveler
           </h2>
+
           <p className="mt-1 text-sm text-gray-600">
-            Search by the destination city or country where the package
-            will be delivered.
+            Search by the destination city or country where the
+            package will be delivered.
           </p>
 
           <form
@@ -407,12 +611,15 @@ export default function NewBuyerOrderPage() {
           >
             <input
               value={destination}
-              onChange={(event) => setDestination(event.target.value)}
+              onChange={(event) =>
+                setDestination(event.target.value)
+              }
               placeholder="For example: Lagos or Nigeria"
               className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-3 text-gray-900"
               minLength={2}
               required
             />
+
             <button
               type="submit"
               disabled={searching}
@@ -426,14 +633,15 @@ export default function NewBuyerOrderPage() {
             <div className="mt-5">
               {travelers.length === 0 ? (
                 <p className="rounded-lg bg-yellow-50 p-4 text-sm text-yellow-800">
-                  No active traveler trips were found for that destination.
-                  Try another city or country.
+                  No active traveler trips were found for that
+                  destination. Try another city or country.
                 </p>
               ) : (
                 <>
                   <h3 className="mb-3 font-semibold text-gray-900">
                     Available trip results ({travelers.length})
                   </h3>
+
                   <div className="space-y-3">
                     {travelers.map((traveler) => {
                       const selectable =
@@ -441,7 +649,8 @@ export default function NewBuyerOrderPage() {
                         traveler.trip_status === "active";
 
                       const isSelected =
-                        selectedTraveler?.trip_id === traveler.trip_id;
+                        selectedTraveler?.trip_id ===
+                        traveler.trip_id;
 
                       return (
                         <div
@@ -457,28 +666,39 @@ export default function NewBuyerOrderPage() {
                               <h4 className="font-bold text-gray-900">
                                 Traveler: {traveler.first_name}
                               </h4>
+
                               <p className="mt-1 text-sm text-gray-700">
-                                {traveler.origin} → {traveler.destination}
+                                {traveler.origin} →{" "}
+                                {traveler.destination}
                               </p>
+
                               <p className="mt-2 text-sm text-gray-600">
-                                Departure: {displayDate(traveler.departure_date)}
+                                Departure:{" "}
+                                {displayDate(
+                                  traveler.departure_date
+                                )}
                               </p>
+
                               <p className="text-sm text-gray-600">
                                 Estimated arrival:{" "}
                                 {displayDate(
                                   traveler.estimated_delivery_timeframe ||
-                                  traveler.arrival_date
+                                    traveler.arrival_date
                                 )}
                               </p>
+
                               <p className="mt-2 text-sm text-gray-700">
                                 Remaining luggage capacity:{" "}
                                 <strong>
-                                  {traveler.remaining_capacity_lbs === null ||
-                                  traveler.remaining_capacity_lbs === undefined
+                                  {traveler.remaining_capacity_lbs ===
+                                    null ||
+                                  traveler.remaining_capacity_lbs ===
+                                    undefined
                                     ? "Not declared"
                                     : `${traveler.remaining_capacity_lbs} lbs`}
                                 </strong>
                               </p>
+
                               {traveler.estimated_delivery_note && (
                                 <p className="mt-1 text-xs text-gray-500">
                                   {traveler.estimated_delivery_note}
@@ -498,13 +718,18 @@ export default function NewBuyerOrderPage() {
                                   ? "Accepting packages"
                                   : "Not accepting packages"}
                               </span>
+
                               <button
                                 type="button"
                                 disabled={!selectable}
-                                onClick={() => setSelectedTraveler(traveler)}
+                                onClick={() =>
+                                  setSelectedTraveler(traveler)
+                                }
                                 className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-300"
                               >
-                                {isSelected ? "Selected" : "Select Traveler"}
+                                {isSelected
+                                  ? "Selected"
+                                  : "Select Traveler"}
                               </button>
                             </div>
                           </div>
@@ -528,23 +753,28 @@ export default function NewBuyerOrderPage() {
         <form onSubmit={submitOrder}>
           <section className="mb-7 rounded-xl bg-white p-5 shadow-sm sm:p-7">
             <h2 className="text-xl font-bold text-gray-900">
-              3. Enter your merchandise
+              3. Add your product URLs
             </h2>
+
             <p className="mt-1 text-sm text-gray-600">
-              U-KARI does not collect merchandise prices. Enter each item&apos;s
-              weight in pounds and dimensions in inches.
+              Paste each product URL. U-KARI retrieves product
+              details and packaged measurements from the retailer.
+              You do not need to enter product names, weight, or
+              dimensions. Products with incomplete retailer data
+              are sent for manual review.
             </p>
 
-            <div className="mt-4 space-y-5">
+            <div className="mt-4 space-y-4">
               {items.map((item, index) => (
                 <div
                   key={index}
                   className="rounded-lg border border-gray-200 p-4"
                 >
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-3 flex items-center justify-between">
                     <h3 className="font-bold text-gray-900">
-                      Item {index + 1}
+                      Product {index + 1}
                     </h3>
+
                     {items.length > 1 && (
                       <button
                         type="button"
@@ -557,68 +787,82 @@ export default function NewBuyerOrderPage() {
                   </div>
 
                   <label className="mb-1 block text-sm font-medium text-gray-700">
-                    Item name or description
+                    Product URL
                   </label>
+
                   <input
-                    value={item.item_name}
+                    type="url"
+                    value={item.product_url}
                     onChange={(event) =>
-                      updateItem(index, "item_name", event.target.value)
+                      updateItem(index, event.target.value)
                     }
-                    placeholder="Example: Laptop, shoes, clothing"
-                    maxLength={255}
+                    placeholder="https://www.amazon.com/..."
                     required
-                    className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-3 text-gray-900"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-3 text-gray-900"
                   />
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">
-                        Item weight (lbs)
-                      </label>
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={item.weight_lbs}
-                        onChange={(event) =>
-                          updateItem(index, "weight_lbs", event.target.value)
-                        }
-                        placeholder="Weight in pounds"
-                        required
-                        className="w-full rounded-lg border border-gray-300 px-3 py-3 text-gray-900"
-                      />
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => inspectItem(index)}
+                    disabled={
+                      !item.product_url.trim() || item.inspecting
+                    }
+                    className="mt-3 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+                  >
+                    {item.inspecting
+                      ? "Verifying..."
+                      : "Verify Product URL"}
+                  </button>
 
-                  <p className="mb-2 mt-4 text-sm font-semibold text-gray-700">
-                    Item dimensions (inches)
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {([
-                      ["length_in", "Length", "16"],
-                      ["width_in", "Width", "9"],
-                      ["height_in", "Height", "22"],
-                    ] as const).map(([field, label, maximum]) => (
-                      <div key={field}>
-                        <label className="mb-1 block text-xs text-gray-600">
-                          {label} (max {maximum}")
-                        </label>
-                        <input
-                          type="number"
-                          min="0.01"
-                          max={maximum}
-                          step="0.01"
-                          value={item[field]}
-                          onChange={(event) =>
-                            updateItem(index, field, event.target.value)
-                          }
-                          placeholder={label}
-                          required
-                          className="w-full rounded-lg border border-gray-300 px-2 py-3 text-gray-900"
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  {item.error && (
+                    <p
+                      role="alert"
+                      className="mt-3 text-sm text-red-700"
+                    >
+                      {item.error}
+                    </p>
+                  )}
+
+                  {item.inspection && (
+                    <div
+                      className={`mt-3 rounded-lg p-3 text-sm ${
+                        item.inspection.status === "rejected"
+                          ? "bg-red-50 text-red-800"
+                          : item.inspection.status === "manual_review"
+                            ? "bg-amber-50 text-amber-900"
+                            : "bg-green-50 text-green-800"
+                      }`}
+                    >
+                      <p className="font-semibold">
+                        {item.inspection.status === "rejected"
+                          ? "Product rejected"
+                          : item.inspection.status ===
+                              "manual_review"
+                            ? "Manual review required"
+                            : "Product URL verified"}
+                      </p>
+
+                      {item.inspection.product_name && (
+                        <p className="mt-1">
+                          Product: {item.inspection.product_name}
+                        </p>
+                      )}
+
+                      {item.inspection.status === "manual_review" && (
+                        <p className="mt-1">
+                          U-KARI will review missing or unverified
+                          product information. You do not need to
+                          provide measurements.
+                        </p>
+                      )}
+
+                      {item.inspection.screening_notes && (
+                        <p className="mt-1">
+                          {item.inspection.screening_notes}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -628,32 +872,26 @@ export default function NewBuyerOrderPage() {
               onClick={addItem}
               className="mt-4 rounded-lg border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
             >
-              + Add Another Item
+              + Add Another Product URL
             </button>
 
-            <div className="mt-4 rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
-              <p className="font-semibold">
-                Package size and trip capacity rules
-              </p>
-              <p className="mt-1">
-                Each item must be no larger than 16 × 9 × 22 inches
-                (length × width × height).
-              </p>
-              <p className="mt-1">
-                Weight is checked against the selected traveler's remaining
-                total trip capacity. There is no separate 20-lb per-item
-                limit.
-              </p>
-            </div>
+            <p className="mt-4 rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
+              All product URLs in one request must come from the
+              same approved retailer. Create separate requests for
+              different retailers. U-KARI checks product eligibility
+              and trip capacity using information retrieved by the
+              backend.
+            </p>
           </section>
 
           <section className="mb-7 rounded-xl bg-white p-5 shadow-sm sm:p-7">
             <h2 className="text-xl font-bold text-gray-900">
               4. Recipient information
             </h2>
+
             <p className="mt-1 text-sm text-gray-600">
-              Enter the full name and international phone number of the
-              person receiving the package.
+              Enter the full name and international phone number of
+              the person receiving the package.
             </p>
 
             <div className="mt-4 space-y-4">
@@ -661,9 +899,12 @@ export default function NewBuyerOrderPage() {
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Recipient full name
                 </label>
+
                 <input
                   value={recipientName}
-                  onChange={(event) => setRecipientName(event.target.value)}
+                  onChange={(event) =>
+                    setRecipientName(event.target.value)
+                  }
                   minLength={2}
                   maxLength={120}
                   required
@@ -676,17 +917,21 @@ export default function NewBuyerOrderPage() {
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Recipient phone number
                 </label>
+
                 <input
                   type="tel"
                   value={recipientPhone}
-                  onChange={(event) => setRecipientPhone(event.target.value)}
+                  onChange={(event) =>
+                    setRecipientPhone(event.target.value)
+                  }
                   required
                   placeholder="+2348012345678"
                   className="w-full rounded-lg border border-gray-300 px-3 py-3 text-gray-900"
                 />
+
                 <p className="mt-1 text-xs text-gray-500">
-                  Include the country code, beginning with +. Example:
-                  +2348012345678.
+                  Include the country code, beginning with +.
+                  Example: +2348012345678.
                 </p>
               </div>
             </div>
@@ -696,27 +941,40 @@ export default function NewBuyerOrderPage() {
             <h2 className="font-bold text-amber-950">
               Important: merchandise purchase and payment
             </h2>
+
             <p className="mt-2 text-sm text-amber-900">
-              Submitting this request does not purchase merchandise or
-              charge you for U-KARI service fees. The traveler must first
-              accept your request. You then purchase the merchandise
-              directly from the selected retailer and complete the
-              applicable U-KARI service-fee payment process.
+              Submitting this request does not purchase merchandise
+              or charge you for U-KARI service fees. The traveler
+              must first accept your request. You then purchase the
+              merchandise directly from the selected retailer and
+              complete the applicable U-KARI service-fee payment
+              process.
             </p>
           </section>
 
           <button
             type="submit"
-            disabled={submitting || !selectedTraveler}
+            disabled={
+              submitting ||
+              !selectedTraveler ||
+              items.some(
+                (item) =>
+                  item.inspecting ||
+                  !item.inspection ||
+                  item.inspection.status === "rejected"
+              )
+            }
             className="w-full rounded-xl bg-blue-700 px-6 py-4 text-lg font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400"
           >
-            {submitting ? "Submitting Request..." : "Submit Shopping Request"}
+            {submitting
+              ? "Submitting Request..."
+              : "Submit Shopping Request"}
           </button>
         </form>
 
         <p className="mt-5 text-center text-sm text-gray-500">
-          By continuing, you acknowledge that merchandise purchases are
-          made directly with the retailer, not through U-KARI.
+          By continuing, you acknowledge that merchandise purchases
+          are made directly with the retailer, not through U-KARI.
         </p>
       </div>
     </main>
